@@ -77,18 +77,20 @@ class ContextCardsTest {
         controller.expand()
         compose.mainClock.advanceTimeBy(1_500)
         save("cards-1.png")
-        // On the cards themselves: a swipe beside the opened island closes it.
-        compose.onNodeWithTag("screen").performTouchInput {
-            val y = top + 70.dp.toPx()
-            swipe(androidx.compose.ui.geometry.Offset(centerX + 150f, y), androidx.compose.ui.geometry.Offset(centerX - 250f, y), 300)
+        fun swipe(left: Boolean) {
+            compose.onNodeWithTag("screen").performTouchInput {
+                val y = top + 200.dp.toPx()
+                val from = if (left) centerX + 150f else centerX - 150f
+                val to = if (left) centerX - 250f else centerX + 250f
+                swipe(androidx.compose.ui.geometry.Offset(from, y), androidx.compose.ui.geometry.Offset(to, y), 300)
+            }
+            compose.mainClock.advanceTimeBy(1_500)
         }
-        compose.mainClock.advanceTimeBy(1_500)
+        swipe(left = true)
         save("cards-2.png")
-        compose.onNodeWithTag("screen").performTouchInput {
-            val y = top + 70.dp.toPx()
-            swipe(androidx.compose.ui.geometry.Offset(centerX - 150f, y), androidx.compose.ui.geometry.Offset(centerX + 250f, y), 300)
-        }
-        compose.mainClock.advanceTimeBy(1_500)
+        swipe(left = false)
+        swipe(left = false)
+        save("cards-3.png")
         org.junit.Assert.assertTrue("the island stays open while the cards are swiped", controller.expanded)
         compose.mainClock.advanceTimeBy(1_500)
         compose.waitForIdle()
@@ -164,6 +166,12 @@ class ContextCardsTest {
             Box(Modifier.size(411.dp, 760.dp).background(Color(0xFF6B8F5E)).testTag("screen")) { IslandContent(controller) }
         }
         controller.expand()
+        compose.mainClock.advanceTimeBy(1_500)
+        // The reminders are the page left of the middle one.
+        compose.onNodeWithTag("screen").performTouchInput {
+            val y = top + 200.dp.toPx()
+            swipe(androidx.compose.ui.geometry.Offset(centerX - 150f, y), androidx.compose.ui.geometry.Offset(centerX + 250f, y), 300)
+        }
         compose.mainClock.advanceTimeBy(1_500)
         save("reminders-open.png")
         compose.onNodeWithText("Milch kaufen").assertExists()

@@ -625,4 +625,17 @@
     <string name="isr_nothing">Nothing open. Enjoy the day.</string>
     <string name="isr_list">List</string>
     <string name="isr_suggestions_count">%1$d suggestions from Gemini</string>
+    <string name="isr_close">Back</string>
+    <string name="island_pane_reminders">Reminders</string>
+    <string name="island_pane_now">Now</string>
+    <string name="island_pane_shortcuts">Shortcuts</string>
+    <string name="island_nothing_now">Nothing running right now</string>
+    <string name="island_section_camera">Camera</string>
+    <string name="island_section_toggles">Shortcuts</string>
+    <string name="camera_photo">Photo</string>
+    <string name="camera_video">Video</string>
+    <string name="camera_selfie">Selfie</string>
+    <string name="camera_text">Text</string>
+    <string name="isr_scanning">Gemini is reading new messages …</string>
+    <string name="isr_nano_unavailable">Suggestions need Gemini Nano, which this phone does not offer</string>
 </resources>

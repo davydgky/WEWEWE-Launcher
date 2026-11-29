@@ -280,13 +280,32 @@ internal fun IslandRemindersScreen(
                         MascotInPill(pillHeight + 6.dp, MascotMood.Happy, bounce = bounce)
                     }
                     Spacer(Modifier.width(holeGap))
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                         if (adding) {
-                            Text(stringResource(R.string.quick_note_title), color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                stringResource(R.string.quick_note_title),
+                                color = Muted,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
                         } else {
                             val state by repository.organizer.collectAsState()
                             val open = state?.todos.orEmpty().count { !it.done }
-                            Text(stringResource(R.string.isr_open, open), color = Muted, fontSize = 13.sp, maxLines = 1)
+                            Text(stringResource(R.string.isr_open, open), color = Muted, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        // Back into the island, also without the system's back gesture.
+                        Box(
+                            Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(CardHigh)
+                                .clickable(onClickLabel = stringResource(R.string.isr_close), onClick = close),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.isr_close), Modifier.size(16.dp), tint = Color.White)
                         }
                     }
                 }

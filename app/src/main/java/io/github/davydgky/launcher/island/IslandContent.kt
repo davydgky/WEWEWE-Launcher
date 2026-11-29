@@ -63,6 +63,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.DisposableEffect
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.CornerRadius
@@ -183,6 +188,8 @@ private class IslandSizes(g: IslandGeometry, sideWidth: Dp, mascot: Boolean) {
     val peekWidth = minOf(maxWidth - 16.dp, 420.dp)
     val systemPeekWidth = minOf(maxWidth - 20.dp, holeGap + 240.dp)
     val expandedWidth = minOf(maxWidth - 16.dp, 440.dp)
+    /** Height of the opened island's three pages, the same for all so it does not jump between them. */
+    val paneHeight = (g.screenHeight / density * 0.5f).dp.coerceIn(340.dp, 470.dp)
     val corner = 40.dp
 }
 
@@ -495,7 +502,10 @@ private fun Modifier.islandGestures(
             val delta = change.position - change.previousPosition
             total += delta
             if (!dragging && !ignored && !longPressed) {
-                if (abs(total.x) > slop && abs(total.x) > abs(total.y)) {
+                // A list inside the opened island scrolls with it: that drag is the list's, not the island's.
+                if (change.isConsumed) {
+                    ignored = true
+                } else if (abs(total.x) > slop && abs(total.x) > abs(total.y)) {
                     ignored = true
                 } else if (abs(total.y) > slop) {
                     dragging = true
@@ -1025,6 +1035,19 @@ private fun ExpandedIsland(controller: IslandController, sizes: IslandSizes) {
             delay(1_000)
         }
     }
+    // Gemini Nano looks through new messages for reminders while the island is open. Android may only let it
+    // run for an app in front; when it does not, it tries again with the reminders screen.
+    val app = LocalContext.current.launcherApp
+    DisposableEffect(Unit) {
+        val job = app.appScope.launch {
+            val prefs = app.settings.prefs.first()
+            if (prefs.aiAnswers && prefs.todoSuggestions && !app.crashGuard.safeMode) app.todoSuggester.resume(startDelayMs = 600)
+        }
+        onDispose {
+            job.cancel()
+            app.todoSuggester.pause()
+        }
+    }
     // Black of its own as well: whatever the surface around it does, the opened island is never see-through.
     Column(Modifier.width(sizes.expandedWidth).background(Surface).padding(bottom = 14.dp)) {
         // The row around the camera: the mascot, glad the island was opened; else empty.
@@ -1042,123 +1065,197 @@ private fun ExpandedIsland(controller: IslandController, sizes: IslandSizes) {
         } else {
             Spacer(Modifier.height(sizes.pillHeight + 6.dp))
         }
-        // The context cards side by side: the current one in the middle, its neighbours peeking in at the
-        // edges, a swipe to the left or right moves between them.
-        val pages = buildList {
-            if (live.isNotEmpty() || event != null) add(IslandPage.Live)
-            if (media != null) add(IslandPage.Music)
-            if (!locked && shelf.isNotEmpty()) add(IslandPage.Shelf)
+        // Three pages side by side, a swipe between them: the reminders on the left, what goes on now and
+        // the search in the middle (where it opens), the shortcuts on the right.
+        val panes = rememberPagerState(initialPage = IslandPane.Now.ordinal) { IslandPane.entries.size }
+        val scope = rememberCoroutineScope()
+        HorizontalPager(
+            state = panes,
+            modifier = Modifier.fillMaxWidth().height(sizes.paneHeight),
+            beyondViewportPageCount = 1,
+            pageSpacing = 12.dp,
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            verticalAlignment = Alignment.Top,
+        ) { page ->
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val away = abs((panes.currentPage - page) + panes.currentPageOffsetFraction).coerceIn(0f, 1f)
+                    alpha = 1f - 0.5f * away
+                    val scale = 1f - 0.04f * away
+                    scaleX = scale
+                    scaleY = scale
+                },
+            ) {
+                when (IslandPane.entries[page]) {
+                    IslandPane.Reminders -> RemindersPane(controller, locked)
+                    IslandPane.Now -> NowPane(controller, locked, live, event, media, shelf)
+                    IslandPane.Shortcuts -> ShortcutsPane(controller, locked)
+                }
+            }
         }
-        if (pages.isNotEmpty()) {
-            // Opens on what matters now: something running, else music that plays.
-            val first = remember {
-                when {
-                    IslandPage.Live in pages && live.isNotEmpty() -> IslandPage.Live
-                    IslandPage.Music in pages && media?.playing == true -> IslandPage.Music
-                    else -> pages.first()
-                }
+        // The pages' names below, the current one lit; a tap goes there.
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center) {
+            IslandPane.entries.forEach { pane ->
+                val active = panes.currentPage == pane.ordinal
+                val background by animateColorAsState(if (active) TileHigh else Color.Transparent, label = "tab")
+                Text(
+                    stringResource(pane.label),
+                    color = if (active) Color.White else Secondary,
+                    fontSize = 12.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .padding(horizontal = 3.dp)
+                        .clip(CircleShape)
+                        .background(background)
+                        .combinedClickable(onClick = { scope.launch { panes.animateScrollToPage(pane.ordinal) } })
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
             }
-            ContextCards(pages, initial = pages.indexOf(first).coerceAtLeast(0)) { page ->
-                when (page) {
-                    IslandPage.Live -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        // A handful at most; more would push the card off the screen.
-                        live.take(MAX_LIVE_ROWS).forEach { LiveRow(controller, it) }
-                        event?.let { e -> EventRow(e) { controller.collapse(); controller.actions.startIntent(calendarIntent(e.begin)) } }
-                    }
-                    IslandPage.Music -> media?.let { MediaCard(controller, it) }
-                    IslandPage.Shelf -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Tile).padding(12.dp)) {
-                        ShelfRow(controller, shelf)
-                    }
-                }
+        }
+    }
+}
+
+/** The opened island's pages, from left to right. */
+private enum class IslandPane(val label: Int) {
+    Reminders(R.string.island_pane_reminders),
+    Now(R.string.island_pane_now),
+    Shortcuts(R.string.island_pane_shortcuts),
+}
+
+/**
+ * What goes on now, one below the other: running activities, the next event, the music, the tray; when
+ * nothing goes on, the time and the date. The search at the bottom.
+ */
+@Composable
+private fun NowPane(
+    controller: IslandController,
+    locked: Boolean,
+    live: List<LiveItem>,
+    event: SoonEvent?,
+    media: MediaInfo?,
+    shelf: List<ShelfItem>,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            live.take(MAX_LIVE_ROWS).forEach { LiveRow(controller, it) }
+            event?.let { e -> EventRow(e) { controller.collapse(); controller.actions.startIntent(calendarIntent(e.begin)) } }
+            media?.let { MediaCard(controller, it) }
+            if (!locked && shelf.isNotEmpty()) {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Tile).padding(12.dp)) { ShelfRow(controller, shelf) }
             }
+            // Without music there is room left: the time and the day below what runs, or alone.
+            if (media == null) Glance(compact = live.isNotEmpty() || event != null || (!locked && shelf.isNotEmpty()))
+        }
+        if (!locked) {
             Spacer(Modifier.height(10.dp))
+            SearchBar(controller)
         }
-        Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // The reminders have a place of their own, always there, not one card among others to swipe to.
-            RemindersCard(controller, locked)
-            Toggles(controller, locked)
-            if (!locked) SearchBar(controller)
+    }
+}
+
+/** Nothing goes on: the time and the day, large and calm, and where to find the rest. */
+@Composable
+private fun Glance(compact: Boolean) {
+    val context = LocalContext.current
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(1_000 - System.currentTimeMillis() % 1_000)
+            value = System.currentTimeMillis()
+        }
+    }
+    val time = remember(now / 60_000) { android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now)) }
+    val day = remember(now / 3_600_000) {
+        android.text.format.DateUtils.formatDateTime(
+            context, now,
+            android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_NO_YEAR,
+        )
+    }
+    Column(Modifier.fillMaxWidth().padding(top = if (compact) 18.dp else 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(time, color = Color.White, fontSize = if (compact) 40.sp else 56.sp, fontWeight = FontWeight.Light, style = TextStyle(fontFeatureSettings = "tnum"))
+        Text(day, color = Secondary, fontSize = 16.sp)
+        if (!compact) {
+            Spacer(Modifier.height(18.dp))
+            IslandText(stringResource(R.string.island_nothing_now), Secondary.copy(alpha = 0.8f), 13.sp)
+        }
+    }
+}
+
+/** The camera in its modes, then the island's shortcuts, larger than in a row. */
+@Composable
+private fun ShortcutsPane(controller: IslandController, locked: Boolean) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        IslandText(stringResource(R.string.island_section_camera), Secondary, 13.sp, weight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CameraMode.entries.filter { !locked || it.onLockScreen }.forEach { mode ->
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Tile)
+                        .combinedClickable(onClick = {
+                            controller.collapse()
+                            if (mode == CameraMode.Text) controller.actions.readScreen() else controller.actions.startIntent(mode.intent(context, locked))
+                        })
+                        .padding(vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Glyph(mode.icon, Color.White, 24.dp)
+                    Spacer(Modifier.height(6.dp))
+                    IslandText(stringResource(mode.label), Color.White, 12.sp)
+                }
+            }
+        }
+        IslandText(stringResource(R.string.island_section_toggles), Secondary, 13.sp, weight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, top = 4.dp))
+        // The camera and the screen's text are in the row above already.
+        Toggles(controller, locked, perRow = 4, leaveOut = setOf(QuickToggle.Camera, QuickToggle.ScreenText))
+    }
+}
+
+/** The camera, straight in a mode. */
+private enum class CameraMode(val icon: Int, val label: Int, val onLockScreen: Boolean) {
+    Photo(R.drawable.ic_camera, R.string.camera_photo, true),
+    Video(R.drawable.ic_videocam, R.string.camera_video, false),
+    Selfie(R.drawable.ic_selfie, R.string.camera_selfie, true),
+    Text(R.drawable.ic_text_scan, R.string.camera_text, false);
+
+    fun intent(context: android.content.Context, locked: Boolean): Intent = when (this) {
+        Video -> Intent(android.provider.MediaStore.INTENT_ACTION_VIDEO_CAMERA)
+        else -> Intent(
+            if (locked) android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE else android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA,
+        ).apply {
+            if (this@CameraMode == Selfie) {
+                // Understood by Google's camera and most others: start with the front camera.
+                putExtra("android.intent.extras.CAMERA_FACING", 1)
+                putExtra("android.intent.extras.LENS_FACING_FRONT", 1)
+                putExtra("android.intent.extra.USE_FRONT_CAMERA", true)
+            }
         }
     }
 }
 
 private const val MAX_LIVE_ROWS = 4
 
-/** The context cards of the opened island, in this order from left to right; the reminders are below them. */
-private enum class IslandPage { Live, Music, Shelf }
 
 /**
- * Cards side by side as in a carousel: the current one in the middle at full size, the ones beside it
- * smaller and dimmed at the edges, a dot for each below. The island's own vertical drags still work over
- * them; sideways swipes are the cards'.
+ * The reminders, filling the opened island's left page: overdue and today's first, then the next ones,
+ * all of them to scroll through; a tap on the circle ticks one off, "+" adds one, "All" opens them out
+ * of the island. Above them what Gemini Nano drafted from messages, to take or to dismiss right here.
  */
 @Composable
-private fun ContextCards(pages: List<IslandPage>, initial: Int, content: @Composable (IslandPage) -> Unit) {
-    val state = rememberPagerState(initialPage = initial) { pages.size }
-    // Each card as high as it is: the pager takes the height of the card in the middle, and in between
-    // two while swiping, instead of the highest card's height with black space below the smaller ones.
-    val heights = remember { mutableStateMapOf<Int, Int>() }
-    val height = run {
-        val page = state.currentPage
-        val from = heights[page] ?: return@run null
-        val offset = state.currentPageOffsetFraction
-        val to = heights[if (offset >= 0f) page + 1 else page - 1] ?: from
-        from + (to - from) * abs(offset)
-    }
-    val density = LocalDensity.current
-    Column {
-        HorizontalPager(
-            state = state,
-            contentPadding = PaddingValues(horizontal = if (pages.size > 1) 36.dp else 12.dp),
-            pageSpacing = 10.dp,
-            verticalAlignment = Alignment.Top,
-            modifier = Modifier.fillMaxWidth().then(if (height != null) Modifier.height(with(density) { height.toDp() }) else Modifier),
-        ) { index ->
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight(Alignment.Top, unbounded = true)
-                    .onSizeChanged { heights[index] = it.height }
-                    .graphicsLayer {
-                    // How far this card is from the middle: 0 in the middle, 1 one card away.
-                    val away = abs((state.currentPage - index) + state.currentPageOffsetFraction).coerceIn(0f, 1f)
-                    val scale = 1f - 0.08f * away
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = 1f - 0.45f * away
-                },
-            ) {
-                content(pages[index])
-            }
-        }
-        if (pages.size > 1) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
-                pages.indices.forEach { index ->
-                    val active = index == state.currentPage
-                    Box(
-                        Modifier
-                            .padding(horizontal = 3.dp)
-                            .size(if (active) 7.dp else 6.dp)
-                            .clip(CircleShape)
-                            .background(if (active) Color.White else Secondary.copy(alpha = 0.6f)),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * The open reminders of the organizer, as on the launcher's page: overdue and today's first, then the
- * next ones; a tap on the circle ticks one off, "+" adds one, "All" opens the organizer.
- */
-@Composable
-private fun RemindersCard(controller: IslandController, locked: Boolean) {
+private fun RemindersPane(controller: IslandController, locked: Boolean) {
     val context = LocalContext.current
-    val repository = context.launcherApp.organizer
+    val app = context.launcherApp
+    val repository = app.organizer
     // Opened: the latest reminders, also those changed in the other app.
     LaunchedEffect(Unit) { repository.syncWithPeer() }
     val state by repository.organizer.collectAsState()
+    val scanning by app.todoSuggester.working.collectAsState()
+    val nano by app.nano.availability.collectAsState()
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(30_000)
@@ -1171,75 +1268,96 @@ private fun RemindersCard(controller: IslandController, locked: Boolean) {
         todos.filter { !it.done }.sortedWith(compareBy<Todo>({ it.dueAtMillis == null }, { it.dueAtMillis ?: Long.MAX_VALUE }, { it.order }))
     }
     val dueCount = open.count { (it.dueAtMillis ?: Long.MAX_VALUE) < endOfToday }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Tile).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 8.dp)) {
+    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(Tile).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Glyph(R.drawable.ic_bell, Yellow, 16.dp)
+            Glyph(R.drawable.ic_bell, Yellow, 18.dp)
             Spacer(Modifier.width(8.dp))
-            IslandText(stringResource(R.string.reminders_label), Color.White, 15.sp, weight = FontWeight.SemiBold)
+            IslandText(stringResource(R.string.reminders_label), Color.White, 17.sp, weight = FontWeight.SemiBold)
             if (dueCount > 0) {
                 Spacer(Modifier.width(8.dp))
-                IslandText(dueCount.toString(), Yellow, 13.sp, weight = FontWeight.SemiBold)
+                IslandText(dueCount.toString(), Yellow, 14.sp, weight = FontWeight.SemiBold)
             }
             Spacer(Modifier.weight(1f))
-            // Locked: how many, but neither what they say nor a way to change them.
-            if (locked) {
-                IslandText(stringResource(R.string.reminders_locked, open.size), Secondary, 12.sp, modifier = Modifier.padding(end = 10.dp, top = 9.dp, bottom = 9.dp))
-                return@Row
-            }
-            RoundButton(R.drawable.ic_add, stringResource(R.string.reminder_add), 36.dp, Color.Transparent, Yellow) {
-                controller.collapse()
-                controller.actions.quickNote()
-            }
-            Text(
-                stringResource(R.string.reminders_all),
-                color = Yellow,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .combinedClickable(onClick = {
-                        controller.collapse()
-                        controller.actions.openReminders()
-                    })
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-            )
-        }
-        if (locked) return@Column
-        // What Gemini Nano drafted from messages, waiting to be taken or dismissed in the reminders.
-        val suggestions = state?.suggestions.orEmpty()
-        if (suggestions.isNotEmpty()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .combinedClickable(onClick = {
-                        controller.collapse()
-                        controller.actions.openReminders()
-                    })
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_sparkle, MascotArt.LeftArm, 16.dp) }
-                Spacer(Modifier.width(6.dp))
-                IslandText(stringResource(R.string.isr_suggestions_count, suggestions.size), MascotArt.LeftArm, 14.sp, weight = FontWeight.SemiBold)
+            if (!locked) {
+                RoundButton(R.drawable.ic_add, stringResource(R.string.reminder_add), 38.dp, Color.Transparent, Yellow) {
+                    controller.collapse()
+                    controller.actions.quickNote()
+                }
+                Text(
+                    stringResource(R.string.reminders_all),
+                    color = Yellow,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .combinedClickable(onClick = {
+                            controller.collapse()
+                            controller.actions.openReminders()
+                        })
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                )
             }
         }
-        if (open.isEmpty()) {
-            IslandText(stringResource(R.string.reminders_none), Secondary, 13.sp, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
-        }
-        open.take(MAX_REMINDERS).forEach { todo ->
-            ReminderRow(todo, now, onToggle = { repository.toggleDone(todo.id) }) {
-                controller.collapse()
-                controller.actions.openReminders()
+        // Locked: how many, but neither what they say nor a way to change them.
+        if (locked) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                IslandText(stringResource(R.string.reminders_locked, open.size), Secondary, 14.sp)
             }
+            return@Column
         }
-        if (open.size > MAX_REMINDERS) {
-            IslandText(
-                stringResource(R.string.reminders_more, open.size - MAX_REMINDERS),
-                Secondary, 12.sp, modifier = Modifier.padding(start = 34.dp, top = 2.dp),
-            )
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(end = 6.dp)) {
+            // What Gemini Nano drafted from messages: taken into the first list with "+", or dismissed.
+            val suggestions = state?.suggestions.orEmpty()
+            if (suggestions.isNotEmpty() || scanning) {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp).clip(RoundedCornerShape(16.dp))
+                        .background(MascotArt.LeftArm.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Glyph(R.drawable.ic_sparkle, MascotArt.LeftArm, 15.dp)
+                        Spacer(Modifier.width(6.dp))
+                        IslandText(
+                            if (scanning && suggestions.isEmpty()) stringResource(R.string.isr_scanning) else stringResource(R.string.isr_suggestions),
+                            MascotArt.LeftArm, 13.sp, weight = FontWeight.SemiBold,
+                        )
+                    }
+                    suggestions.take(MAX_SUGGESTIONS).forEach { suggestion ->
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                IslandText(suggestion.title, Color.White, 14.sp)
+                                val source = listOf(suggestion.app, suggestion.sender).filter { it.isNotBlank() }.joinToString(" · ")
+                                val due = suggestion.dueAtMillis?.let { dueLabel(context, it, suggestion.hasTime) }
+                                val detail = listOfNotNull(due, source.takeIf { it.isNotBlank() }).joinToString(" · ")
+                                if (detail.isNotBlank()) IslandText(detail, Secondary, 11.sp)
+                            }
+                            RoundButton(R.drawable.ic_close, stringResource(R.string.isr_delete), 32.dp, Color.Transparent, Secondary) {
+                                repository.dismissSuggestion(suggestion.id)
+                            }
+                            RoundButton(R.drawable.ic_add, stringResource(R.string.reminder_add), 32.dp, MascotArt.LeftArm.copy(alpha = 0.25f), MascotArt.LeftArm) {
+                                state?.lists?.minByOrNull { it.order }?.let { repository.acceptSuggestion(suggestion.id, it.id) }
+                            }
+                        }
+                    }
+                    if (suggestions.size > MAX_SUGGESTIONS) {
+                        IslandText(stringResource(R.string.reminders_more, suggestions.size - MAX_SUGGESTIONS), Secondary, 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
+            } else if (nano == io.github.davydgky.launcher.ai.NanoAnswers.Availability.Unsupported) {
+                IslandText(stringResource(R.string.isr_nano_unavailable), Secondary, 11.sp, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
+            }
+            if (open.isEmpty()) {
+                IslandText(stringResource(R.string.reminders_none), Secondary, 14.sp, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+            }
+            open.forEach { todo ->
+                ReminderRow(todo, now, onToggle = { repository.toggleDone(todo.id) }) {
+                    controller.collapse()
+                    controller.actions.openReminders()
+                }
+            }
         }
     }
 }
+
+private const val MAX_SUGGESTIONS = 3
 
 @Composable
 private fun ReminderRow(todo: Todo, now: Long, onToggle: () -> Unit, onOpen: () -> Unit) {
@@ -1287,7 +1405,6 @@ internal fun dueLabel(context: android.content.Context, due: Long, hasTime: Bool
     return listOf(day, time).filter { it.isNotBlank() }.joinToString(" ")
 }
 
-private const val MAX_REMINDERS = 4
 
 @Composable
 private fun MediaCard(controller: IslandController, info: MediaInfo) {
@@ -1467,15 +1584,15 @@ private fun shelfLabel(item: ShelfItem): String =
     if (item.isLink) item.text.substringAfter("://").removePrefix("www.").trimEnd('/') else item.text.replace('\n', ' ')
 
 @Composable
-private fun Toggles(controller: IslandController, locked: Boolean) {
+private fun Toggles(controller: IslandController, locked: Boolean, perRow: Int = TOGGLES_PER_ROW, leaveOut: Set<QuickToggle> = emptySet()) {
     val hub = controller.hub
     val context = LocalContext.current
     val torch by context.launcherApp.torch.isOn.collectAsState()
     val awake by hub.keepAwake.collectAsState()
     val dnd by hub.doNotDisturb.collectAsState()
     // On the lock screen only what works without unlocking.
-    val shown = controller.toggles.filter { !locked || it in LockScreenToggles }
-    shown.chunked(TOGGLES_PER_ROW).forEach { row ->
+    val shown = controller.toggles.filter { (!locked || it in LockScreenToggles) && it !in leaveOut }
+    shown.chunked(perRow).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             row.forEach { toggle ->
                 val active = when (toggle) {
@@ -1501,7 +1618,7 @@ private fun Toggles(controller: IslandController, locked: Boolean) {
                 }
             }
             // Short rows keep the same spacing as full ones.
-            repeat(TOGGLES_PER_ROW - row.size) { Spacer(Modifier.width(56.dp)) }
+            repeat(perRow - row.size) { Spacer(Modifier.width(56.dp)) }
         }
     }
 }
