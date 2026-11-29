@@ -280,6 +280,15 @@
             android:taskAffinity="io.github.davydgky.launcher.organizer"
             android:theme="@style/Theme.Launcher" />
 
+        <!-- The search out of the island, as a conversation with the mascot. -->
+        <activity
+            android:name=".island.IslandSearchActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="io.github.davydgky.launcher.island"
+            android:theme="@style/Theme.Launcher.Overlay"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
+
         <!-- The reminders as they open out of the island; a quick note from it is the same screen. -->
         <activity
             android:name=".island.IslandRemindersActivity"

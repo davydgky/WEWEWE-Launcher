@@ -31,7 +31,6 @@ import io.github.davydgky.launcher.island.ScreenTextActivity
 import io.github.davydgky.launcher.launcherApp
 import io.github.davydgky.launcher.permissions.Permission
 import io.github.davydgky.launcher.permissions.SystemPages
-import io.github.davydgky.launcher.ui.SearchActivity
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -148,8 +147,9 @@ class LockService : AccessibilityService(), IslandActions {
     // region What the island asks for
 
     override fun openSearch() {
-        val options = ActivityOptions.makeCustomAnimation(this, android.R.anim.fade_in, 0).toBundle()
-        startSafely(Intent(this, SearchActivity::class.java).putExtra(SearchActivity.EXTRA_FROM_ISLAND, true), options)
+        // The island's own search: it grows out of the island with its own animation.
+        val options = ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()
+        startSafely(Intent(this, io.github.davydgky.launcher.island.IslandSearchActivity::class.java), options)
     }
 
     override fun send(intent: PendingIntent?, fallbackPackage: String?) {

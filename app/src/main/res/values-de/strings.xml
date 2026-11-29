@@ -637,4 +637,13 @@
     <string name="camera_text">Text</string>
     <string name="isr_scanning">Gemini liest neue Nachrichten …</string>
     <string name="isr_nano_unavailable">Vorschläge brauchen Gemini Nano, das dieses Handy nicht bietet</string>
+    <string name="chat_reminder_ask">Woran soll ich dich erinnern?</string>
+    <string name="chat_reminder_saved">Gemerkt!</string>
+    <string name="chat_reminder_saved_when">Gemerkt! Ich melde mich: %1$s</string>
+    <string name="chat_search_ask">Hi! Was suchst du?</string>
+    <string name="chat_search_found">Das hab ich gefunden:</string>
+    <string name="chat_search_nothing">Dazu finde ich nichts. Soll ich im Web suchen?</string>
+    <string name="chat_thinking">Moment …</string>
+    <string name="chat_search_hint">Frag mich oder such etwas …</string>
+    <string name="chat_search_web">Im Web suchen: %1$s</string>
 </resources>

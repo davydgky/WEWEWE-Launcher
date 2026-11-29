@@ -476,6 +476,10 @@ private fun Modifier.islandGestures(
         var longPressed = false
         var total = Offset.Zero
         var last = down.uptimeMillis
+        var ended = false
+        // However the gesture ends (the finger lifted, the pointer gone, the island changed under it), a
+        // drag that began also ends: one left open would keep the window large and swallow every touch.
+        try {
         while (true) {
             val waiting = !dragging && !longPressed && !ignored
             val event = if (waiting) {
@@ -492,7 +496,10 @@ private fun Modifier.islandGestures(
             last = change.uptimeMillis
             if (!change.pressed) {
                 when {
-                    dragging -> controller.endDrag(tracker.calculateVelocity().y, mode)
+                    dragging -> {
+                        ended = true
+                        controller.endDrag(tracker.calculateVelocity().y, mode)
+                    }
                     !longPressed && !ignored && !change.isConsumed -> onTap(mode)
                     mode == IslandMode.Peek -> controller.hub.releasePeek()
                 }
@@ -516,6 +523,9 @@ private fun Modifier.islandGestures(
                 controller.dragBy(delta.y)
                 change.consume()
             }
+        }
+        } finally {
+            if (dragging && !ended) controller.endDrag(0f, mode)
         }
     }
 }
@@ -1052,7 +1062,8 @@ private fun ExpandedIsland(controller: IslandController, sizes: IslandSizes) {
     Column(Modifier.width(sizes.expandedWidth).background(Surface).padding(bottom = 14.dp)) {
         // The row around the camera: the mascot, glad the island was opened; else empty.
         if (controller.mascot) {
-            SplitRow(sizes, Modifier.fillMaxWidth().height(sizes.pillHeight + 6.dp), startPadding = 12.dp, left = {
+            // Twice the size it has at rest: the opened island is its stage.
+            SplitRow(sizes, Modifier.fillMaxWidth().height(sizes.pillHeight * 2 + 4.dp), startPadding = 14.dp, left = {
                 val battery by hub.battery.collectAsState()
                 val quiet by hub.doNotDisturb.collectAsState()
                 // Glad the island was opened, in the colours of what is going on.
@@ -1060,10 +1071,10 @@ private fun ExpandedIsland(controller: IslandController, sizes: IslandSizes) {
                     live.any { it.kind == LiveKind.Call } -> MascotMood.Calling
                     else -> restMoodOf(battery, quiet).takeIf { it != MascotMood.Idle } ?: MascotMood.Happy
                 }
-                MascotInPill(sizes.pillHeight + 6.dp, mood, bounce = Unit, level = battery.level.takeIf { it >= 0 }?.div(100f))
+                MascotInPill(sizes.pillHeight * 2, mood, bounce = Unit, level = battery.level.takeIf { it >= 0 }?.div(100f))
             }, right = {})
         } else {
-            Spacer(Modifier.height(sizes.pillHeight + 6.dp))
+            Spacer(Modifier.height(sizes.pillHeight * 2 + 4.dp))
         }
         // Three pages side by side, a swipe between them: the reminders on the left, what goes on now and
         // the search in the middle (where it opens), the shortcuts on the right.

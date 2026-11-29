@@ -141,7 +141,7 @@ class IslandController(
 
     fun dragBy(dy: Float) {
         // Undispatched: the stretch follows the finger in the same frame, not one later.
-        scope.launch(AndroidUiDispatcher.Main, start = CoroutineStart.UNDISPATCHED) { drag.snapTo(drag.value + dy) }
+        scope.launch(AndroidUiDispatcher.CurrentThread, start = CoroutineStart.UNDISPATCHED) { drag.snapTo(drag.value + dy) }
     }
 
     /**
@@ -163,16 +163,15 @@ class IslandController(
         }
         openedByDrag = false
         if (mode == IslandMode.Peek) hub.releasePeek()
+        // The drag is over as soon as the finger lets go: a drag that never ends would keep the window large,
+        // and the large window would swallow every touch meant for the app below. The window only shrinks a
+        // moment later, by then the stretch has sprung back.
+        dragging = false
         // The spring needs the frame clock of the UI thread: without it the animation throws, and the island
-        // app crashed every time a drag was let go.
-        scope.launch(AndroidUiDispatcher.Main) {
-            // Also when the spring is interrupted (a new touch): a drag that never ends would keep the
-            // window large, and the large window would swallow every touch meant for the app below.
-            try {
-                drag.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium), initialVelocity = velocity)
-            } finally {
-                dragging = false
-            }
+        // app crashed every time a drag was let go. The current thread's (the main one, where touches come),
+        // not a dispatcher remembered from whichever main thread came first.
+        scope.launch(AndroidUiDispatcher.CurrentThread) {
+            drag.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium), initialVelocity = velocity)
         }
     }
 
