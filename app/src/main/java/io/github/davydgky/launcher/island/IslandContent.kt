@@ -1052,7 +1052,8 @@ private fun ExpandedIsland(controller: IslandController, sizes: IslandSizes) {
     Column(Modifier.width(sizes.expandedWidth).background(Surface).padding(bottom = 14.dp)) {
         // The row around the camera: the mascot, glad the island was opened; else empty.
         if (controller.mascot) {
-            SplitRow(sizes, Modifier.fillMaxWidth().height(sizes.pillHeight + 6.dp), startPadding = 12.dp, left = {
+            // Twice the size it has at rest: the opened island is its stage.
+            SplitRow(sizes, Modifier.fillMaxWidth().height(sizes.pillHeight * 2 + 4.dp), startPadding = 14.dp, left = {
                 val battery by hub.battery.collectAsState()
                 val quiet by hub.doNotDisturb.collectAsState()
                 // Glad the island was opened, in the colours of what is going on.
@@ -1060,10 +1061,10 @@ private fun ExpandedIsland(controller: IslandController, sizes: IslandSizes) {
                     live.any { it.kind == LiveKind.Call } -> MascotMood.Calling
                     else -> restMoodOf(battery, quiet).takeIf { it != MascotMood.Idle } ?: MascotMood.Happy
                 }
-                MascotInPill(sizes.pillHeight + 6.dp, mood, bounce = Unit, level = battery.level.takeIf { it >= 0 }?.div(100f))
+                MascotInPill(sizes.pillHeight * 2, mood, bounce = Unit, level = battery.level.takeIf { it >= 0 }?.div(100f))
             }, right = {})
         } else {
-            Spacer(Modifier.height(sizes.pillHeight + 6.dp))
+            Spacer(Modifier.height(sizes.pillHeight * 2 + 4.dp))
         }
         // Three pages side by side, a swipe between them: the reminders on the left, what goes on now and
         // the search in the middle (where it opens), the shortcuts on the right.

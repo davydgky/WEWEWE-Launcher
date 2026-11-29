@@ -86,6 +86,22 @@ class IslandRemindersTest {
         save("reminders-edit.png")
     }
 
+    @Test
+    fun searchIsAConversation() {
+        val viewModel = io.github.davydgky.launcher.search.SearchViewModel(app)
+        compose.setContent {
+            Box(Modifier.size(411.dp, 820.dp).background(Color(0xFF6B8F5E)).testTag("screen")) {
+                IslandSearchScreen(viewModel, geometry, "", open = {}, webSearch = {}, onClose = {})
+            }
+        }
+        compose.mainClock.advanceTimeBy(1_500)
+        save("search-empty.png")
+        compose.onNodeWithText("Frag mich oder such etwas …").performTextInput("Einstellungen")
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        save("search-typed.png")
+    }
+
     private fun save(name: String) {
         val image = compose.onNodeWithTag("screen").captureToImage().asAndroidBitmap()
         File("build/mascot").apply { mkdirs() }.resolve(name).outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
