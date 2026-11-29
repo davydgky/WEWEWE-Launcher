@@ -476,6 +476,10 @@ private fun Modifier.islandGestures(
         var longPressed = false
         var total = Offset.Zero
         var last = down.uptimeMillis
+        var ended = false
+        // However the gesture ends (the finger lifted, the pointer gone, the island changed under it), a
+        // drag that began also ends: one left open would keep the window large and swallow every touch.
+        try {
         while (true) {
             val waiting = !dragging && !longPressed && !ignored
             val event = if (waiting) {
@@ -492,7 +496,10 @@ private fun Modifier.islandGestures(
             last = change.uptimeMillis
             if (!change.pressed) {
                 when {
-                    dragging -> controller.endDrag(tracker.calculateVelocity().y, mode)
+                    dragging -> {
+                        ended = true
+                        controller.endDrag(tracker.calculateVelocity().y, mode)
+                    }
                     !longPressed && !ignored && !change.isConsumed -> onTap(mode)
                     mode == IslandMode.Peek -> controller.hub.releasePeek()
                 }
@@ -516,6 +523,9 @@ private fun Modifier.islandGestures(
                 controller.dragBy(delta.y)
                 change.consume()
             }
+        }
+        } finally {
+            if (dragging && !ended) controller.endDrag(0f, mode)
         }
     }
 }
