@@ -26,6 +26,12 @@ class TodoSuggester(
 ) {
     private var worker: Job? = null
 
+    private val workingState = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** Gemini Nano is reading new messages right now, for the reminders to say so. */
+    val working: kotlinx.coroutines.flow.StateFlow<Boolean> = workingState
+
+
     /** The home screen is in use: look through the messages that came since last time, then wait for more. */
     fun resume(startDelayMs: Long = START_DELAY_MS) {
         if (worker?.isActive == true) return
@@ -43,6 +49,7 @@ class TodoSuggester(
 
     fun pause() {
         worker?.cancel()
+        workingState.value = false
     }
 
     /** Works through the new messages; false when Gemini Nano is missing or keeps being unavailable. */
@@ -56,6 +63,15 @@ class TodoSuggester(
             .sortedBy { it.text.time }
             .takeLast(MAX_PER_RUN)
         if (fresh.isEmpty()) return true
+        workingState.value = true
+        try {
+            return workBatches(fresh)
+        } finally {
+            workingState.value = false
+        }
+    }
+
+    private suspend fun workBatches(fresh: List<io.github.davydgky.launcher.messages.Message>): Boolean {
         for (batch in fresh.chunked(TodoDrafts.BATCH)) {
             val worth = batch.filter { TodoDrafts.worthAsking(it.text.text) }
             val until = batch.last().text.time

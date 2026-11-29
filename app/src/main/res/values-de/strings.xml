@@ -625,4 +625,16 @@
     <string name="isr_list">Liste</string>
     <string name="isr_suggestions_count">%1$d Vorschläge von Gemini</string>
     <string name="isr_close">Zurück</string>
+    <string name="island_pane_reminders">Erinnerungen</string>
+    <string name="island_pane_now">Jetzt</string>
+    <string name="island_pane_shortcuts">Shortcuts</string>
+    <string name="island_nothing_now">Gerade läuft nichts</string>
+    <string name="island_section_camera">Kamera</string>
+    <string name="island_section_toggles">Schnellzugriff</string>
+    <string name="camera_photo">Foto</string>
+    <string name="camera_video">Video</string>
+    <string name="camera_selfie">Selfie</string>
+    <string name="camera_text">Text</string>
+    <string name="isr_scanning">Gemini liest neue Nachrichten …</string>
+    <string name="isr_nano_unavailable">Vorschläge brauchen Gemini Nano, das dieses Handy nicht bietet</string>
 </resources>
