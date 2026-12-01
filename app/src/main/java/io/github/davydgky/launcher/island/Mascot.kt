@@ -208,14 +208,29 @@ fun Mascot(
     reach: Float = 0f,
     lean: Float = 0f,
 ) {
-    val idle = rememberInfiniteTransition(label = "mascot")
+    // Battery: moving all the time it would redraw the island sixty times a second or more, all day long.
+    // So it only keeps moving while something goes on (music, charging, a reminder due); otherwise it is
+    // still, blinks now and then and comes alive in short bursts: a few breaths, a glance, a wave.
+    val continuous = mood == MascotMood.Music || mood == MascotMood.Charging || mood == MascotMood.Alert
+    var lively by remember { mutableStateOf(true) }
+    LaunchedEffect(mood, bounce) {
+        lively = true
+        if (continuous) return@LaunchedEffect
+        delay(LIVELY_MS)
+        while (true) {
+            lively = false
+            delay(Random.nextLong(18_000, 36_000))
+            lively = true
+            delay(LIVELY_MS)
+        }
+    }
     val slowBreath = mood == MascotMood.Sleepy || mood == MascotMood.Low
-    val breath by idle.animateFloat(0.97f, 1.02f, infiniteRepeatable(tween(if (slowBreath) 2_600 else 1_800, easing = EaseInOut), RepeatMode.Reverse), label = "breath")
+    val breath = 0.995f + 0.025f * oscillation(continuous || lively, if (slowBreath) 2_600 else 1_800).value
     // About 115 beats a minute: a gentle bob, not a dance.
-    val bob by idle.animateFloat(-1f, 1f, infiniteRepeatable(tween(520, easing = EaseInOut), RepeatMode.Reverse), label = "bob")
-    val flex by idle.animateFloat(-1f, 1f, infiniteRepeatable(tween(900, easing = EaseInOut), RepeatMode.Reverse), label = "flex")
-    val wave by idle.animateFloat(-1f, 1f, infiniteRepeatable(tween(240, easing = EaseInOut), RepeatMode.Reverse), label = "wave")
-    val drift by idle.animateFloat(0f, 1f, infiniteRepeatable(tween(2_400, easing = LinearEasing)), label = "drift")
+    val bob by oscillation(mood == MascotMood.Music, 520)
+    val flex by oscillation(mood == MascotMood.Charging, 900)
+    val wave by oscillation(mood == MascotMood.Alert, 240)
+    val drift by ramp(mood == MascotMood.Charging || (lively && (mood == MascotMood.Sleepy || mood == MascotMood.Low)), 2_400)
 
     // The colours and the rest pose follow the mood smoothly.
     val palette = paletteOf(mood)
@@ -267,7 +282,7 @@ fun Mascot(
     // Glances aside (towards the camera or a notification) and back.
     LaunchedEffect(Unit) {
         while (true) {
-            delay(Random.nextLong(5_000, 11_000))
+            delay(Random.nextLong(10_000, 22_000))
             look.animateTo(if (Random.nextBoolean()) 6f else -6f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow))
             delay(Random.nextLong(900, 1_800))
             look.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow))
@@ -277,7 +292,7 @@ fun Mascot(
     LaunchedEffect(mood) {
         if (mood != MascotMood.Idle) return@LaunchedEffect
         while (true) {
-            delay(Random.nextLong(7_000, 14_000))
+            delay(Random.nextLong(20_000, 45_000))
             if (Random.nextFloat() < 0.6f) {
                 // A wave of the right hand: out to the side, three swings, back.
                 gestureRight.animateTo(22f, spring(dampingRatio = 0.6f, stiffness = 300f))
@@ -396,6 +411,28 @@ fun Mascot(
             }
         }
     }
+}
+
+/** How long it stays lively after it shows up, a gesture, or now and then by itself. */
+private const val LIVELY_MS = 4_000L
+
+/**
+ * Swings between -1 and 1 every [periodMs] while [active]; 0 and no frames at all otherwise, so a still
+ * mascot costs nothing.
+ */
+@Composable
+private fun oscillation(active: Boolean, periodMs: Int): androidx.compose.runtime.State<Float> {
+    if (!active) return remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    return rememberInfiniteTransition(label = "oscillation")
+        .animateFloat(-1f, 1f, infiniteRepeatable(tween(periodMs, easing = EaseInOut), RepeatMode.Reverse), label = "value")
+}
+
+/** Runs from 0 to 1 every [periodMs] while [active]; still otherwise. */
+@Composable
+private fun ramp(active: Boolean, periodMs: Int): androidx.compose.runtime.State<Float> {
+    if (!active) return remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    return rememberInfiniteTransition(label = "ramp")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(periodMs, easing = LinearEasing)), label = "value")
 }
 
 private val Line = Stroke(width = 13f, cap = StrokeCap.Round, join = StrokeJoin.Round)
