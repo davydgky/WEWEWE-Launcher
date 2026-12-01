@@ -63,6 +63,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.foundation.layout.heightIn
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.launch
@@ -188,8 +190,8 @@ private class IslandSizes(g: IslandGeometry, sideWidth: Dp, mascot: Boolean) {
     val peekWidth = minOf(maxWidth - 16.dp, 420.dp)
     val systemPeekWidth = minOf(maxWidth - 20.dp, holeGap + 240.dp)
     val expandedWidth = minOf(maxWidth - 16.dp, 440.dp)
-    /** Height of the opened island's three pages, the same for all so it does not jump between them. */
-    val paneHeight = (g.screenHeight / density * 0.5f).dp.coerceIn(340.dp, 470.dp)
+    /** Tallest the opened island's pages get; each is only as tall as what it shows. */
+    val paneHeight = (g.screenHeight / density * 0.55f).dp.coerceIn(340.dp, 520.dp)
     val corner = 40.dp
 }
 
@@ -266,6 +268,15 @@ fun IslandContent(controller: IslandController) {
         val last = remember { ShownMode() }
         val display = if (fits || mode == IslandMode.Hidden) mode else last.mode
         SideEffect { last.mode = display }
+        // Battery: at rest and beside the camera the island asks for a low frame rate, so its small motions
+        // do not keep the display at its highest; opened, dragged or with a message it moves at full rate.
+        val view = LocalView.current
+        val busy = display == IslandMode.Expanded || display == IslandMode.Peek || controller.dragging
+        SideEffect {
+            if (android.os.Build.VERSION.SDK_INT >= 35) {
+                view.requestedFrameRate = if (busy) android.view.View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT else android.view.View.REQUESTED_FRAME_RATE_CATEGORY_LOW
+            }
+        }
 
         if (display == IslandMode.Expanded) {
             // A tap beside the opened island closes it.
@@ -911,7 +922,7 @@ private fun RestingMascot(sizes: IslandSizes, mood: MascotMood, level: Float?, b
             escape.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 110f))
             delay(kotlin.random.Random.nextLong(900, 1_700))
             escape.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 240f))
-            delay(kotlin.random.Random.nextLong(25_000, 55_000))
+            delay(kotlin.random.Random.nextLong(45_000, 90_000))
         }
     }
     val height = sizes.pillHeight
@@ -1080,16 +1091,32 @@ private fun ExpandedIsland(controller: IslandController, sizes: IslandSizes) {
         // the search in the middle (where it opens), the shortcuts on the right.
         val panes = rememberPagerState(initialPage = IslandPane.Now.ordinal) { IslandPane.entries.size }
         val scope = rememberCoroutineScope()
+        // As tall as the page in the middle shows, and in between two while swiping: no black space below.
+        val heights = remember { mutableStateMapOf<Int, Int>() }
+        val height = run {
+            val page = panes.currentPage
+            val from = heights[page] ?: return@run null
+            val offset = panes.currentPageOffsetFraction
+            val to = heights[if (offset >= 0f) page + 1 else page - 1] ?: from
+            from + (to - from) * abs(offset)
+        }
+        val density = LocalDensity.current
         HorizontalPager(
             state = panes,
-            modifier = Modifier.fillMaxWidth().height(sizes.paneHeight),
+            modifier = Modifier.fillMaxWidth().then(
+                if (height != null) Modifier.height(with(density) { height.toDp() }) else Modifier.heightIn(max = sizes.paneHeight),
+            ),
             beyondViewportPageCount = 1,
             pageSpacing = 12.dp,
             contentPadding = PaddingValues(horizontal = 12.dp),
             verticalAlignment = Alignment.Top,
         ) { page ->
             Box(
-                Modifier.fillMaxSize().graphicsLayer {
+                Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight(Alignment.Top, unbounded = true)
+                    .onSizeChanged { heights[page] = it.height }
+                    .graphicsLayer {
                     val away = abs((panes.currentPage - page) + panes.currentPageOffsetFraction).coerceIn(0f, 1f)
                     alpha = 1f - 0.5f * away
                     val scale = 1f - 0.04f * away
@@ -1097,10 +1124,11 @@ private fun ExpandedIsland(controller: IslandController, sizes: IslandSizes) {
                     scaleY = scale
                 },
             ) {
+                val pane = Modifier.fillMaxWidth().heightIn(max = sizes.paneHeight)
                 when (IslandPane.entries[page]) {
-                    IslandPane.Reminders -> RemindersPane(controller, locked)
-                    IslandPane.Now -> NowPane(controller, locked, live, event, media, shelf)
-                    IslandPane.Shortcuts -> ShortcutsPane(controller, locked)
+                    IslandPane.Reminders -> RemindersPane(controller, locked, pane)
+                    IslandPane.Now -> NowPane(controller, locked, live, event, media, shelf, pane)
+                    IslandPane.Shortcuts -> ShortcutsPane(controller, locked, pane)
                 }
             }
         }
@@ -1146,10 +1174,11 @@ private fun NowPane(
     event: SoonEvent?,
     media: MediaInfo?,
     shelf: List<ShelfItem>,
+    modifier: Modifier,
 ) {
-    Column(Modifier.fillMaxSize()) {
+    Column(modifier) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             live.take(MAX_LIVE_ROWS).forEach { LiveRow(controller, it) }
@@ -1197,9 +1226,10 @@ private fun Glance(compact: Boolean) {
 
 /** The camera in its modes, then the island's shortcuts, larger than in a row. */
 @Composable
-private fun ShortcutsPane(controller: IslandController, locked: Boolean) {
+private fun ShortcutsPane(controller: IslandController, locked: Boolean, modifier: Modifier) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // A little room on top: the large mascot above reaches down onto the page.
+    Column(modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         IslandText(stringResource(R.string.island_section_camera), Secondary, 13.sp, weight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CameraMode.entries.filter { !locked || it.onLockScreen }.forEach { mode ->
@@ -1258,7 +1288,7 @@ private const val MAX_LIVE_ROWS = 4
  * of the island. Above them what Gemini Nano drafted from messages, to take or to dismiss right here.
  */
 @Composable
-private fun RemindersPane(controller: IslandController, locked: Boolean) {
+private fun RemindersPane(controller: IslandController, locked: Boolean, modifier: Modifier) {
     val context = LocalContext.current
     val app = context.launcherApp
     val repository = app.organizer
@@ -1279,7 +1309,7 @@ private fun RemindersPane(controller: IslandController, locked: Boolean) {
         todos.filter { !it.done }.sortedWith(compareBy<Todo>({ it.dueAtMillis == null }, { it.dueAtMillis ?: Long.MAX_VALUE }, { it.order }))
     }
     val dueCount = open.count { (it.dueAtMillis ?: Long.MAX_VALUE) < endOfToday }
-    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(Tile).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 6.dp)) {
+    Column(modifier.clip(RoundedCornerShape(24.dp)).background(Tile).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Glyph(R.drawable.ic_bell, Yellow, 18.dp)
             Spacer(Modifier.width(8.dp))
@@ -1310,12 +1340,12 @@ private fun RemindersPane(controller: IslandController, locked: Boolean) {
         }
         // Locked: how many, but neither what they say nor a way to change them.
         if (locked) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
                 IslandText(stringResource(R.string.reminders_locked, open.size), Secondary, 14.sp)
             }
             return@Column
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(end = 6.dp)) {
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(end = 6.dp)) {
             // What Gemini Nano drafted from messages: taken into the first list with "+", or dismissed.
             val suggestions = state?.suggestions.orEmpty()
             if (suggestions.isNotEmpty() || scanning) {
