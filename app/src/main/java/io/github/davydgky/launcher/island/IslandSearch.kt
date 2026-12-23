@@ -177,7 +177,7 @@ internal fun IslandSearchScreen(
                         item("answer") {
                             ResultCard {
                                 Text(a.expression, color = SheetMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp))
-                                Text(a.result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp))
+                                Text(a.result, color = IslandColors.Paper, fontSize = 28.sp, fontFamily = IslandDisplay, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp))
                             }
                         }
                     }
@@ -201,7 +201,7 @@ internal fun IslandSearchScreen(
                                 Modifier.fillMaxWidth().clickable { webSearch(text) }.padding(horizontal = 14.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(painterResource(R.drawable.ic_globe), null, Modifier.size(20.dp), tint = SheetAccent)
+                                Icon(painterResource(R.drawable.ic_globe), null, Modifier.size(20.dp), tint = IslandColors.Lilac)
                                 Spacer(Modifier.width(12.dp))
                                 Text(stringResource(R.string.chat_search_web, text), color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -284,8 +284,8 @@ private fun AnswerField(query: String, onChange: (String) -> Unit, onSubmit: () 
             value = query,
             onValueChange = onChange,
             modifier = Modifier.weight(1f).focusRequester(focus),
-            textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
-            cursorBrush = SolidColor(SheetAccent),
+            textStyle = TextStyle(fontFamily = IslandBody, color = IslandColors.Paper, fontSize = 17.sp),
+            cursorBrush = SolidColor(IslandColors.Lilac),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
@@ -297,7 +297,7 @@ private fun AnswerField(query: String, onChange: (String) -> Unit, onSubmit: () 
             },
         )
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(if (query.isBlank()) SheetCard else SheetAccent).clickable(onClick = onSubmit),
+            Modifier.size(40.dp).clip(CircleShape).background(if (query.isBlank()) SheetCard else IslandColors.Lilac).clickable(onClick = onSubmit),
             contentAlignment = Alignment.Center,
         ) {
             Icon(painterResource(R.drawable.ic_search), null, Modifier.size(18.dp), tint = if (query.isBlank()) SheetMuted else SheetOnAccent)

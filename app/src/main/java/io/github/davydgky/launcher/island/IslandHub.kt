@@ -351,7 +351,7 @@ class IslandHub(private val context: Context, private val scope: CoroutineScope)
     }
 
     fun confirm(text: String, iconRes: Int = R.drawable.ic_check) {
-        showPeek(Peek(nextPeekId++, PeekKind.Done, text, "", iconRes = iconRes, tint = 0xFF34C759.toInt(), durationMs = 1_800))
+        showPeek(Peek(nextPeekId++, PeekKind.Done, text, "", iconRes = iconRes, tint = 0xFFC9F7E4.toInt(), durationMs = 1_800))
     }
 
     // endregion
@@ -379,7 +379,7 @@ class IslandHub(private val context: Context, private val scope: CoroutineScope)
                     showPeek(
                         Peek(
                             nextPeekId++, PeekKind.Charging, context.getString(R.string.island_charging), if (level >= 0) "$level %" else "",
-                            iconRes = R.drawable.ic_bolt, tint = 0xFF34C759.toInt(), level = level, durationMs = 3_000,
+                            iconRes = R.drawable.ic_bolt, tint = 0xFFC9F7E4.toInt(), level = level, durationMs = 3_000,
                         ),
                     )
                 }
@@ -388,7 +388,7 @@ class IslandHub(private val context: Context, private val scope: CoroutineScope)
                     showPeek(
                         Peek(
                             nextPeekId++, PeekKind.BatteryLow, context.getString(R.string.island_battery_low), if (level >= 0) "$level %" else "",
-                            iconRes = R.drawable.ic_battery, tint = 0xFFFF453A.toInt(), level = level, durationMs = 4_000,
+                            iconRes = R.drawable.ic_battery, tint = 0xFFF9A8B4.toInt(), level = level, durationMs = 4_000,
                         ),
                     )
                 }
@@ -398,7 +398,7 @@ class IslandHub(private val context: Context, private val scope: CoroutineScope)
                         AudioManager.RINGER_MODE_VIBRATE -> R.string.island_ringer_vibrate to R.drawable.ic_vibrate
                         else -> R.string.island_ringer_normal to R.drawable.ic_bell
                     }
-                    showPeek(Peek(nextPeekId++, PeekKind.Ringer, context.getString(text), "", iconRes = icon, tint = 0xFFFF9F0A.toInt(), durationMs = 1_800))
+                    showPeek(Peek(nextPeekId++, PeekKind.Ringer, context.getString(text), "", iconRes = icon, tint = 0xFFFFE08A.toInt(), durationMs = 1_800))
                 }
                 Intent.ACTION_SCREEN_OFF -> {
                     keepAwake.value = false
@@ -446,7 +446,7 @@ class IslandHub(private val context: Context, private val scope: CoroutineScope)
             val name = device.productName?.toString()?.takeIf { it.isNotBlank() } ?: context.getString(R.string.island_headphones)
             val current = peekState.value
             if (current?.kind == PeekKind.Device && current.text == name) return
-            showPeek(Peek(nextPeekId++, PeekKind.Device, context.getString(R.string.island_connected), name, iconRes = R.drawable.ic_headphones, tint = 0xFF0A84FF.toInt(), durationMs = 2_500))
+            showPeek(Peek(nextPeekId++, PeekKind.Device, context.getString(R.string.island_connected), name, iconRes = R.drawable.ic_headphones, tint = 0xFFC5B4F4.toInt(), durationMs = 2_500))
         }
 
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {

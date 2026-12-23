@@ -567,7 +567,7 @@
     <string name="reminders_none">No open reminders</string>
     <string name="reminder_today">Today</string>
     <string name="reminder_tomorrow">Tomorrow</string>
-    <string name="reminders_locked">%1$d open · unlock to see them</string>
+    <string name="reminders_locked">%1$d open. Unlock to see them</string>
     <string name="reminders_more">+%1$d more</string>
     <string name="reminder_time">Time</string>
     <string name="toggle_camera">Camera</string>
@@ -615,7 +615,7 @@
     <string name="isr_tomorrow">Tomorrow</string>
     <string name="isr_week">Next 7 days</string>
     <string name="isr_later">Later</string>
-    <string name="isr_done">Completed · %1$d</string>
+    <string name="isr_done">Completed (%1$d)</string>
     <string name="isr_clear_done">Clear completed</string>
     <string name="isr_delete">Delete</string>
     <string name="isr_finish">Done</string>

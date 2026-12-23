@@ -63,6 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.heightIn
 import kotlinx.coroutines.flow.first
@@ -123,15 +124,17 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 // The island is black like the camera it surrounds; on it, colours as on the iPhone's island.
-private val Surface = Color.Black
-private val Tile = Color(0xFF1C1C1E)
-private val TileHigh = Color(0xFF2C2C2E)
-private val Secondary = Color(0xFF8E8E93)
-private val Orange = Color(0xFFFF9F0A)
-private val Green = Color(0xFF34C759)
-private val Blue = Color(0xFF0A84FF)
-private val Yellow = Color(0xFFFFD60A)
-private val Indigo = Color(0xFF5E5CE6)
+// The island's colours, by meaning (see IslandDesign).
+private val Surface = IslandColors.Black
+private val Tile = IslandColors.Dusk
+private val TileHigh = IslandColors.Plum
+private val Secondary = IslandColors.Fog
+private val Orange = IslandColors.Butter
+private val Green = IslandColors.Mint
+private val Blue = IslandColors.Lilac
+private val Yellow = IslandColors.Butter
+private val Indigo = IslandColors.Lilac
+private val Attention = IslandColors.Rose
 
 /** One thing the island can show next to the camera. */
 private sealed interface Shown {
@@ -200,7 +203,10 @@ private enum class PeekStyle { Notification, System }
 private fun Peek.style() = if (kind == PeekKind.Notification || kind == PeekKind.Reminder) PeekStyle.Notification else PeekStyle.System
 
 @Composable
-fun IslandContent(controller: IslandController) {
+fun IslandContent(controller: IslandController) = IslandTypography { IslandContentTyped(controller) }
+
+@Composable
+private fun IslandContentTyped(controller: IslandController) {
     val geometry = controller.geometry ?: return
     val hub = controller.hub
     val context = LocalContext.current
@@ -1031,7 +1037,7 @@ private fun PeekSource(peek: Peek, alignEnd: Boolean = false) {
             Spacer(Modifier.width(6.dp))
         }
         IslandText(
-            listOf(peek.source, stringResource(R.string.island_now)).filter { it.isNotBlank() }.joinToString(" · "),
+            listOf(peek.source, stringResource(R.string.island_now)).filter { it.isNotBlank() }.joinToString(", "),
             Secondary, 12.sp,
         )
     }
@@ -1215,7 +1221,7 @@ private fun Glance(compact: Boolean) {
         )
     }
     Column(Modifier.fillMaxWidth().padding(top = if (compact) 18.dp else 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(time, color = Color.White, fontSize = if (compact) 40.sp else 56.sp, fontWeight = FontWeight.Light, style = TextStyle(fontFeatureSettings = "tnum"))
+        Text(time, color = IslandColors.Paper, fontSize = if (compact) 40.sp else 56.sp, fontWeight = FontWeight.Light, style = TextStyle(fontFamily = IslandDisplay, fontFeatureSettings = "tnum"))
         Text(day, color = Secondary, fontSize = 16.sp)
         if (!compact) {
             Spacer(Modifier.height(18.dp))
@@ -1365,9 +1371,9 @@ private fun RemindersPane(controller: IslandController, locked: Boolean, modifie
                         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 IslandText(suggestion.title, Color.White, 14.sp)
-                                val source = listOf(suggestion.app, suggestion.sender).filter { it.isNotBlank() }.joinToString(" · ")
+                                val source = listOf(suggestion.sender, suggestion.app).filter { it.isNotBlank() }.joinToString(", ")
                                 val due = suggestion.dueAtMillis?.let { dueLabel(context, it, suggestion.hasTime) }
-                                val detail = listOfNotNull(due, source.takeIf { it.isNotBlank() }).joinToString(" · ")
+                                val detail = listOfNotNull(due, source.takeIf { it.isNotBlank() }).joinToString(", ")
                                 if (detail.isNotBlank()) IslandText(detail, Secondary, 11.sp)
                             }
                             RoundButton(R.drawable.ic_close, stringResource(R.string.isr_delete), 32.dp, Color.Transparent, Secondary) {
@@ -1416,14 +1422,14 @@ private fun ReminderRow(todo: Todo, now: Long, onToggle: () -> Unit, onOpen: () 
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.size(18.dp)) {
-                drawCircle(if (overdue) Color(0xFFFF453A) else Secondary, style = Stroke(1.6.dp.toPx()))
+                drawCircle(if (overdue) Attention else Secondary, style = Stroke(1.6.dp.toPx()))
             }
         }
         Spacer(Modifier.width(6.dp))
         Text(todo.title, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (label != null) {
             Spacer(Modifier.width(8.dp))
-            IslandText(label, if (overdue) Color(0xFFFF453A) else Secondary, 12.sp, modifier = Modifier.padding(end = 8.dp))
+            IslandText(label, if (overdue) Attention else Secondary, 12.sp, modifier = Modifier.padding(end = 8.dp))
         }
     }
 }
@@ -1680,7 +1686,7 @@ private fun Toggle(icon: Int, label: String, active: Boolean, activeColor: Color
                 .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = ripple(), onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(icon), label, Modifier.size(20.dp), tint = if (active) Color.Black else Color.White)
+            Icon(painterResource(icon), label, Modifier.size(20.dp), tint = if (active) IslandColors.OnPastel else IslandColors.Paper)
         }
         Spacer(Modifier.height(4.dp))
         Text(label, color = Secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1703,7 +1709,8 @@ private fun SearchBar(controller: IslandController) {
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_search), null, Modifier.size(18.dp), tint = content)
+        // Finding is lilac, as the assistant is.
+        Icon(painterResource(R.drawable.ic_search), null, Modifier.size(18.dp), tint = if (armed) content else IslandColors.Lilac)
         Spacer(Modifier.width(8.dp))
         Text(
             stringResource(if (armed) R.string.island_release_to_search else R.string.island_search),
@@ -1748,7 +1755,7 @@ private fun IslandText(
     Text(
         text,
         color = color,
-        style = TextStyle(fontSize = size, fontWeight = weight, fontFeatureSettings = if (tabular) "tnum" else null),
+        style = LocalTextStyle.current.merge(TextStyle(fontSize = size, fontWeight = weight, fontFeatureSettings = if (tabular) "tnum" else null)),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,

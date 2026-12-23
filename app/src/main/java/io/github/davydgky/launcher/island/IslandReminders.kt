@@ -197,16 +197,16 @@ class QuickNoteActivity : IslandRemindersActivity() {
 
 // region Colours and shapes, as in the island
 
-internal val SheetPanel = Color.Black
-internal val SheetCard = Color(0xFF1C1C1E)
-internal val SheetCardHigh = Color(0xFF2C2C2E)
-internal val SheetMuted = Color(0xFF8E8E93)
-private val Overdue = Color(0xFFFF6B6B)
+internal val SheetPanel = IslandColors.Black
+internal val SheetCard = IslandColors.Dusk
+internal val SheetCardHigh = IslandColors.Plum
+internal val SheetMuted = IslandColors.Fog
+private val Overdue = IslandColors.Rose
 internal val SheetAccent = MascotArt.Mint
 internal val SheetOnAccent = MascotArt.Charcoal
 
 /** The lists in the mascot's pastels, by their colour number. */
-private val ListColors = listOf(MascotArt.Mint, MascotArt.LeftArm, MascotArt.RightArm, MascotArt.Belly, Color(0xFFFFE08A), Color(0xFFA8D8FF))
+private val ListColors = listOf(IslandColors.Mint, IslandColors.Lilac, IslandColors.Rose, IslandColors.Butter, MascotArt.Belly, Color(0xFFA8D8FF))
 
 private fun TodoList.color() = ListColors[colorIndex.mod(ListColors.size)]
 
@@ -248,6 +248,7 @@ internal fun IslandSheet(geometry: IslandGeometry?, onClose: () -> Unit, content
     val sheet = remember(pillHeight, holeGap) { IslandSheetScope(close, pillHeight, holeGap) }
 
     BackHandler { close() }
+    IslandTypography {
     Box(
         Modifier
             .fillMaxSize()
@@ -282,6 +283,7 @@ internal fun IslandSheet(geometry: IslandGeometry?, onClose: () -> Unit, content
                 content(sheet)
             }
         }
+    }
     }
 }
 
@@ -350,9 +352,10 @@ internal fun IslandRemindersScreen(
                 }
                 Text(
                     stringResource(R.string.reminders_label),
-                    color = Color.White,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                    color = IslandColors.Paper,
+                    fontSize = 28.sp,
+                    fontFamily = IslandDisplay,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(start = 22.dp, top = 2.dp, bottom = 12.dp),
                 )
                 AllReminders(repository, onAdded = { bounce++ })
@@ -421,7 +424,7 @@ private fun Composer(repository: OrganizerRepository, onCancel: () -> Unit, onSa
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp))
                 .background(SheetAccent.copy(alpha = 0.14f))
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            textStyle = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium),
+            textStyle = TextStyle(fontFamily = IslandBody, color = IslandColors.Paper, fontSize = 20.sp, fontWeight = FontWeight.Medium),
             cursorBrush = SolidColor(SheetAccent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),
@@ -711,7 +714,7 @@ private fun AllReminders(repository: OrganizerRepository, onAdded: () -> Unit) {
                         suggestions.forEach { suggestion ->
                             SuggestionRow(
                                 suggestion.title,
-                                listOf(suggestion.app, suggestion.sender).filter { it.isNotBlank() }.joinToString(" · "),
+                                listOf(suggestion.sender, suggestion.app).filter { it.isNotBlank() }.joinToString(", "),
                                 onAccept = { (lists.firstOrNull()?.id)?.let { repository.acceptSuggestion(suggestion.id, it) } },
                                 onDismiss = { repository.dismissSuggestion(suggestion.id) },
                             )
@@ -812,7 +815,7 @@ private fun AddRow(onAdd: (String) -> Unit) {
             value = text,
             onValueChange = { text = it },
             modifier = Modifier.weight(1f),
-            textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+            textStyle = TextStyle(fontFamily = IslandBody, color = IslandColors.Paper, fontSize = 16.sp),
             cursorBrush = SolidColor(SheetAccent),
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
@@ -925,7 +928,7 @@ private fun Editor(todo: Todo, lists: List<TodoList>, repository: OrganizerRepos
             value = title,
             onValueChange = { title = it },
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SheetPanel).padding(horizontal = 12.dp, vertical = 10.dp),
-            textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+            textStyle = TextStyle(fontFamily = IslandBody, color = IslandColors.Paper, fontSize = 15.sp),
             cursorBrush = SolidColor(SheetAccent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit() }),

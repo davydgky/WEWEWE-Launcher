@@ -566,7 +566,7 @@
     <string name="reminders_none">Keine offenen Erinnerungen</string>
     <string name="reminder_today">Heute</string>
     <string name="reminder_tomorrow">Morgen</string>
-    <string name="reminders_locked">%1$d offen · entsperren zum Ansehen</string>
+    <string name="reminders_locked">%1$d offen. Entsperren, um sie zu sehen</string>
     <string name="reminders_more">+%1$d weitere</string>
     <string name="reminder_time">Uhrzeit</string>
     <string name="toggle_camera">Kamera</string>
@@ -614,7 +614,7 @@
     <string name="isr_tomorrow">Morgen</string>
     <string name="isr_week">Nächste 7 Tage</string>
     <string name="isr_later">Später</string>
-    <string name="isr_done">Erledigt · %1$d</string>
+    <string name="isr_done">Erledigt (%1$d)</string>
     <string name="isr_clear_done">Erledigte löschen</string>
     <string name="isr_delete">Löschen</string>
     <string name="isr_finish">Fertig</string>
