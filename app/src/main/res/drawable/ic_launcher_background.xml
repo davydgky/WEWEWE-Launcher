@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- WEWEWE app icons always stand on black. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient
-        android:angle="315"
-        android:endColor="#FF2F6BFF"
-        android:startColor="#FF7A4DFF" />
+    <solid android:color="#FF000000" />
 </shape>
