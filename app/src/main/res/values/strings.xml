@@ -420,10 +420,10 @@
     <string name="glass_reset">Reset to standard</string>
     <!-- Dynamic Island -->
     <string name="settings_island">Dynamic Island</string>
-    <string name="settings_island_summary">Around the camera: music, timers, notifications, search</string>
+    <string name="settings_island_summary">Around the camera: music, timers, search, motion dots for the car</string>
     <string name="settings_group_island">Island</string>
     <string name="setting_island">Dynamic Island</string>
-    <string name="setting_island_description">Shows what is playing and running around the camera. Tap it to open it, pull it down to open it, pull further for the search.</string>
+    <string name="setting_island_description">Sits around the camera. Tap it to open it, pull it down to open it, pull further for the search.</string>
     <string name="island_service_needed">Needs “WEWEWE: Dynamic Island and lock” in the accessibility settings, the only way Android lets apps draw around the camera.</string>
     <string name="island_service_action">Switch on</string>
     <string name="island_service_restricted">Installed outside the Play Store? Open the app info first, tap ⋮ and choose “Allow restricted settings”.</string>
@@ -647,4 +647,23 @@
     <string name="chat_thinking">One moment …</string>
     <string name="chat_search_hint">Ask me or search …</string>
     <string name="chat_search_web">Search the web: %1$s</string>
+
+    <!-- The dots at the screen's edges against motion sickness, and the closed island that stays small. -->
+    <string name="settings_group_motion">Against motion sickness</string>
+    <string name="motion_cues">Motion dots</string>
+    <string name="motion_cues_description">Dots at the left and right edge of the screen move with the car: to the left in a right turn, down when it speeds up, up when it brakes. For passengers only.</string>
+    <string name="motion_automatic">Automatic in the car</string>
+    <string name="motion_automatic_description">They appear by themselves once Android recognises a trip, and go away after it. That can take a minute or two. Needs the “Physical activity” permission, not your location.</string>
+    <string name="motion_strength">Strength</string>
+    <string name="motion_strength_description">How clearly the dots react to turns, speeding up and braking</string>
+    <string name="motion_strength_gentle">Gentle</string>
+    <string name="motion_strength_normal">Normal</string>
+    <string name="motion_strength_strong">Strong</string>
+    <string name="motion_tile">Quick Settings tile</string>
+    <string name="motion_tile_description">Switches the dots on and off with a tap</string>
+    <string name="toggle_motion">In the car</string>
+    <string name="permission_activity">Physical activity</string>
+    <string name="permission_activity_purpose">Recognises that you are in a car and then shows the motion dots</string>
+    <string name="setting_island_quiet">Keep the status bar free</string>
+    <string name="setting_island_quiet_description">The closed island stays small and shows nothing beside the camera: no notifications, downloads, timers or music. Open it to see what is going on.</string>
 </resources>

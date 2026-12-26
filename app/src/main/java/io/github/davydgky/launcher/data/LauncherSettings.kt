@@ -86,6 +86,14 @@ data class LauncherPrefs(
     val islandOffset: Float = 0f,
     /** The wewewe mascot beside the camera. */
     val islandMascot: Boolean = true,
+    /** The closed island never grows over the status bar: no notifications, downloads or music beside the camera. */
+    val islandQuiet: Boolean = true,
+    /** The motion dots at the screen's edges, switched on by hand. */
+    val motionCues: Boolean = false,
+    /** They come by themselves in a vehicle (needs the activity recognition permission). */
+    val motionAutomatic: Boolean = false,
+    /** How far they move: 0 gentle, 1 normal, 2 strong. */
+    val motionStrength: Int = 1,
 )
 
 class LauncherSettings(private val dataStore: DataStore<Preferences>) {
@@ -135,6 +143,10 @@ class LauncherSettings(private val dataStore: DataStore<Preferences>) {
                 islandPillHeight = prefs[IslandPillHeightKey] ?: 0f,
                 islandOffset = prefs[IslandOffsetKey] ?: 0f,
                 islandMascot = prefs[IslandMascotKey] ?: true,
+                islandQuiet = prefs[IslandQuietKey] ?: true,
+                motionCues = prefs[MotionCuesKey] ?: false,
+                motionAutomatic = prefs[MotionAutomaticKey] ?: false,
+                motionStrength = prefs[MotionStrengthKey] ?: 1,
             )
         }
         .distinctUntilChanged()
@@ -250,8 +262,10 @@ class LauncherSettings(private val dataStore: DataStore<Preferences>) {
         pillHeight: Float? = null,
         offset: Float? = null,
         mascot: Boolean? = null,
+        quiet: Boolean? = null,
     ) {
         dataStore.edit {
+            quiet?.let { v -> it[IslandQuietKey] = v }
             mascot?.let { v -> it[IslandMascotKey] = v }
             toggles?.let { v -> it[IslandTogglesKey] = v.joinToString(",") }
             pillHeight?.let { v -> it[IslandPillHeightKey] = v }
@@ -261,6 +275,14 @@ class LauncherSettings(private val dataStore: DataStore<Preferences>) {
             notifications?.let { v -> it[IslandNotificationsKey] = v }
             systemEvents?.let { v -> it[IslandSystemEventsKey] = v }
             idleVisible?.let { v -> it[IslandIdleVisibleKey] = v }
+        }
+    }
+
+    suspend fun setMotion(cues: Boolean? = null, automatic: Boolean? = null, strength: Int? = null) {
+        dataStore.edit {
+            cues?.let { v -> it[MotionCuesKey] = v }
+            automatic?.let { v -> it[MotionAutomaticKey] = v }
+            strength?.let { v -> it[MotionStrengthKey] = v }
         }
     }
 
@@ -319,6 +341,8 @@ class LauncherSettings(private val dataStore: DataStore<Preferences>) {
             put("islandPillHeight", p.islandPillHeight.toDouble())
             put("islandOffset", p.islandOffset.toDouble())
             put("islandMascot", p.islandMascot)
+            put("islandQuiet", p.islandQuiet)
+            put("motionStrength", p.motionStrength)
         }
     }
 
@@ -356,6 +380,8 @@ class LauncherSettings(private val dataStore: DataStore<Preferences>) {
             (values["islandPillHeight"] as? Number)?.let { prefs[IslandPillHeightKey] = it.toFloat() }
             (values["islandOffset"] as? Number)?.let { prefs[IslandOffsetKey] = it.toFloat() }
             (values["islandMascot"] as? Boolean)?.let { prefs[IslandMascotKey] = it }
+            (values["islandQuiet"] as? Boolean)?.let { prefs[IslandQuietKey] = it }
+            (values["motionStrength"] as? Int)?.let { prefs[MotionStrengthKey] = it }
             (values["appLabels"] as? Map<*, *>)?.let { map ->
                 prefs[AppLabelsKey] = map.mapNotNull { (k, v) -> if (k is String && v is String) "$k\t$v" else null }.toSet()
             }
@@ -406,6 +432,10 @@ class LauncherSettings(private val dataStore: DataStore<Preferences>) {
         val IslandPillHeightKey = floatPreferencesKey("island_pill_height")
         val IslandOffsetKey = floatPreferencesKey("island_offset")
         val IslandMascotKey = booleanPreferencesKey("island_mascot")
+        val IslandQuietKey = booleanPreferencesKey("island_quiet")
+        val MotionCuesKey = booleanPreferencesKey("motion_cues")
+        val MotionAutomaticKey = booleanPreferencesKey("motion_automatic")
+        val MotionStrengthKey = intPreferencesKey("motion_strength")
         const val MAX_RECENT = 6
         val LastUpdateCheckKey = longPreferencesKey("last_update_check")
     }

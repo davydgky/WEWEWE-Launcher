@@ -53,6 +53,7 @@ private val Permission.title: Int
         Permission.Contacts -> R.string.permission_contacts
         Permission.Sms -> R.string.permission_sms
         Permission.Photos -> R.string.permission_photos
+        Permission.Activity -> R.string.permission_activity
         Permission.AllFiles -> R.string.permission_all_files
         Permission.UsageAccess -> R.string.permission_usage
         Permission.PostNotifications -> R.string.permission_post_notifications
@@ -71,6 +72,7 @@ private val Permission.purpose: Int
         Permission.Contacts -> R.string.permission_contacts_purpose
         Permission.Sms -> R.string.permission_sms_purpose
         Permission.Photos -> R.string.permission_photos_purpose
+        Permission.Activity -> R.string.permission_activity_purpose
         Permission.AllFiles -> R.string.permission_all_files_purpose
         Permission.UsageAccess -> R.string.permission_usage_purpose
         Permission.PostNotifications -> R.string.permission_post_notifications_purpose

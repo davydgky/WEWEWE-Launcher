@@ -20,6 +20,7 @@ import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import android.widget.Toast
 import androidx.core.graphics.drawable.toBitmap
 import io.github.davydgky.launcher.R
 import io.github.davydgky.launcher.core.LiveKind
@@ -76,6 +77,13 @@ class IslandHub(private val context: Context, private val scope: CoroutineScope)
     /** The island shows the peeks of notifications, and of charging, ringer and headphones. */
     var notificationPeeks = true
     var systemPeeks = true
+
+    /** The closed island never widens: nothing peeks, so nothing ever lies over the status bar. */
+    var quiet = false
+        set(value) {
+            field = value
+            if (value) dismissPeek()
+        }
 
     val media = MediaTracker(context, scope)
 
@@ -322,7 +330,9 @@ class IslandHub(private val context: Context, private val scope: CoroutineScope)
 
     // region Peeks
 
-    fun showPeek(peek: Peek) {
+    /** [evenIfQuiet]: it has no other way to be seen. */
+    fun showPeek(peek: Peek, evenIfQuiet: Boolean = false) {
+        if (quiet && !evenIfQuiet) return
         peekJob?.cancel()
         peekState.value = peek
         peekJob = scope.launch {
@@ -351,6 +361,10 @@ class IslandHub(private val context: Context, private val scope: CoroutineScope)
     }
 
     fun confirm(text: String, iconRes: Int = R.drawable.ic_check) {
+        if (quiet) {
+            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+            return
+        }
         showPeek(Peek(nextPeekId++, PeekKind.Done, text, "", iconRes = iconRes, tint = 0xFFC9F7E4.toInt(), durationMs = 1_800))
     }
 

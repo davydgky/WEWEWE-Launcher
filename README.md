@@ -121,9 +121,13 @@ Welche Quelle Android unter welcher Bedingung erlaubt und warum die Architektur 
 ## Dynamic Island
 
 Eine Island um die Frontkamera, wie beim iPhone, die über jeder App liegt, auch wenn der Pixel Launcher
-der Startbildschirm bleibt. Sie ist schwarz wie die Kamera, wird breiter, wenn etwas läuft, und öffnet
-sich mit einem Tippen oder wenn man sie nach unten zieht.
+der Startbildschirm bleibt. Sie ist schwarz wie die Kamera und öffnet sich mit einem Tippen oder wenn man
+sie nach unten zieht.
 
+- **Statusleiste frei** (Standard): Geschlossen bleibt die Island klein und zeigt neben der Kamera nichts
+  an, damit sie nie über Symbolen der Statusleiste liegt. Was läuft, steht in der geöffneten Island;
+  Bestätigungen wie „Kopiert“ kommen als kurzer Hinweis unten. Die nächsten beiden Punkte gelten nur, wenn
+  „Statusleiste frei halten“ aus ist.
 - **Neben der Kamera**: Musik (Cover links, Balken in der Farbe des Covers rechts), Timer und Stoppuhr
   der Uhr-App mit Countdown, Anrufe mit Dauer, Navigation, Downloads und Fortschritt, Live Updates
   jeder App (Android 16), ein Termin in den nächsten 15 Minuten, Taschenlampe an, Wach bleiben an.
@@ -156,7 +160,7 @@ sich mit einem Tippen oder wenn man sie nach unten zieht.
   installiert ist.
 - **Schnellzugriffe** in der geöffneten Island frei wählbar und sortierbar (bis zu 12): Kamera,
   Taschenlampe, Nicht stören, Wach bleiben, Bildschirmtext, Screenshot, Erinnerung, Sperren, WLAN,
-  Bluetooth, Lautstärke, Timer, Wecker, Schnelleinstellungen, Letzte Apps. „Nicht stören“ braucht den
+  Bluetooth, Lautstärke, Timer, Wecker, Schnelleinstellungen, Bewegungspunkte, Letzte Apps. „Nicht stören“ braucht den
   Zugriff darauf (Einstellungen › Berechtigungen).
 - **Keine doppelten Benachrichtigungen**: Was Android selbst als Banner zeigt, zeigt die Island nicht;
   ist für eine App „Pop-up“ aus, kommen ihre Benachrichtigungen in die Island.
@@ -174,6 +178,23 @@ in einer Ecke, sitzt die Island in der Mitte der Statusleiste. Im Querformat und
 verschwindet sie. Musik kommt aus den Media-Sessions, alles andere aus den Benachrichtigungen (der
 Zugriff, den die Benachrichtigungspunkte schon nutzen). Nichts davon wird gespeichert außer der Ablage
 (`files/shelf.json`).
+
+### Bewegungspunkte gegen Reiseübelkeit
+
+Punkte am linken und rechten Displayrand bewegen sich mit dem Auto, wie „Fahrzeugbewegungshinweise“ beim
+iPhone: in der Rechtskurve nach links, in der Linkskurve nach rechts, beim Gasgeben nach unten, beim Bremsen
+nach oben. In Fahrt werden sie zu Ovalen, auf gerader Strecke stehen sie still. Gedacht für Beifahrer.
+
+- **Ein und aus**: in den Einstellungen, über den Schnellzugriff „Im Auto“ in der Island oder die Kachel in
+  den Schnelleinstellungen. „Automatisch im Auto“ zeigt sie von selbst, solange Android eine Fahrt erkennt
+  (Aktivitätserkennung der Play-Dienste, Freigabe „Körperliche Aktivitäten“, kein Standort). Von Hand
+  ausgeschaltet bleiben sie bis zur nächsten Fahrt weg.
+- **Berechnung** (`VehicleMotion`, `CueDrift` in `core`): Schwerkraft- und Beschleunigungssensor ergeben, wie
+  das Handy gehalten wird und wohin das Auto beschleunigt, flach, schräg oder aufrecht, hoch oder quer. Ein
+  Tiefpass (1,5 Hz) hält Zittern heraus, senkrechte Stöße der Straße zählen nicht.
+- **Anzeige** (`MotionOverlay`): zwei schmale `TYPE_ACCESSIBILITY_OVERLAY`-Fenster, die keine Berührung
+  annehmen und Status- und Navigationsleiste frei lassen. Die Sensoren laufen nur, solange die Punkte zu sehen
+  sind und der Bildschirm an ist; steht alles still, wird nichts neu gezeichnet.
 
 ### Die Island als eigene App
 

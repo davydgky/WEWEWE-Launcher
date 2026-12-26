@@ -15,6 +15,7 @@ import io.github.davydgky.launcher.organizer.TodoSuggester
 import io.github.davydgky.launcher.index.IndexStore
 import io.github.davydgky.launcher.island.IslandHub
 import io.github.davydgky.launcher.messages.Messages
+import io.github.davydgky.launcher.motion.MotionCues
 import io.github.davydgky.launcher.notifications.Notifications
 import io.github.davydgky.launcher.perf.PerfStats
 import io.github.davydgky.launcher.search.IconCache
@@ -54,6 +55,7 @@ class LauncherApplication : Application() {
     val torch: Torch by lazy { Torch(this) }
     val notifications: Notifications by lazy { Notifications(this) }
     val island: IslandHub by lazy { IslandHub(this, appScope) }
+    val motion: MotionCues by lazy { MotionCues(this, settings, appScope) }
     val nano: NanoAnswers by lazy { NanoAnswers(appScope) }
     val appKnowledge: AppKnowledge by lazy { AppKnowledge(this, nano, apps, appScope) }
     val playStore: PlayStore by lazy { PlayStore(this, nano) }

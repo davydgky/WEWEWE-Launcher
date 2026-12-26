@@ -105,6 +105,8 @@ object ReminderAlarms {
                     tint = 0xFFFFD60A.toInt(),
                     durationMs = 8_000,
                 ),
+                // Without the notification the island is all that is left to remind.
+                evenIfQuiet = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED,
             )
         }
     }

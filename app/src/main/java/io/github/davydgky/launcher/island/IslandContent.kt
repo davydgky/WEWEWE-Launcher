@@ -228,9 +228,9 @@ private fun IslandContentTyped(controller: IslandController) {
     val all = remember(live, media, event, torch, keepAwake, todos, now) { shownActivities(live, media, event, torch, keepAwake, todos, now) }
     // While Android shows chips of its own beside the camera (a call, a timer as a Live Update), the island
     // makes room for them: only the ring around the camera, everything else when it is opened. Beside the
-    // chips it would show the same thing a second time and lie over them.
+    // chips it would show the same thing a second time and lie over them. Quiet, it never shows anything there.
     val systemChips = live.any { it.systemChip }
-    val shown = if (systemChips) emptyList() else all
+    val shown = if (systemChips || controller.quiet) emptyList() else all
     val primary = shown.firstOrNull()
     val secondary = shown.getOrNull(1)
     val mascotAtRest = controller.mascot && !systemChips
@@ -1637,6 +1637,8 @@ private fun Toggles(controller: IslandController, locked: Boolean, perRow: Int =
     val torch by context.launcherApp.torch.isOn.collectAsState()
     val awake by hub.keepAwake.collectAsState()
     val dnd by hub.doNotDisturb.collectAsState()
+    val motion = context.launcherApp.motion
+    val motionDots by motion.showing.collectAsState()
     // On the lock screen only what works without unlocking.
     val shown = controller.toggles.filter { (!locked || it in LockScreenToggles) && it !in leaveOut }
     shown.chunked(perRow).forEach { row ->
@@ -1646,12 +1648,14 @@ private fun Toggles(controller: IslandController, locked: Boolean, perRow: Int =
                     QuickToggle.Torch -> torch
                     QuickToggle.Awake -> awake
                     QuickToggle.DoNotDisturb -> dnd
+                    QuickToggle.Motion -> motionDots
                     else -> false
                 }
                 Toggle(toggle.icon, stringResource(toggle.label), active, Color(toggle.color)) {
                     when (toggle) {
                         QuickToggle.Torch -> controller.actions.toggleTorch()
                         QuickToggle.Awake -> hub.keepAwake.value = !awake
+                        QuickToggle.Motion -> motion.toggle()
                         QuickToggle.DoNotDisturb -> if (!hub.toggleDoNotDisturb()) {
                             // Android lets apps switch Do not disturb only with this access.
                             controller.collapse()
@@ -1672,7 +1676,7 @@ private fun Toggles(controller: IslandController, locked: Boolean, perRow: Int =
 
 private const val TOGGLES_PER_ROW = 6
 
-private val LockScreenToggles = setOf(QuickToggle.Camera, QuickToggle.Torch, QuickToggle.DoNotDisturb, QuickToggle.Awake, QuickToggle.Volume, QuickToggle.Lock)
+private val LockScreenToggles = setOf(QuickToggle.Camera, QuickToggle.Torch, QuickToggle.DoNotDisturb, QuickToggle.Awake, QuickToggle.Volume, QuickToggle.Lock, QuickToggle.Motion)
 
 @Composable
 private fun Toggle(icon: Int, label: String, active: Boolean, activeColor: Color, onClick: () -> Unit) {

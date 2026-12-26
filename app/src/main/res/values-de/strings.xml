@@ -419,10 +419,10 @@
     <string name="glass_reset">Auf Standard zurücksetzen</string>
     <!-- Dynamic Island -->
     <string name="settings_island">Dynamic Island</string>
-    <string name="settings_island_summary">Um die Kamera: Musik, Timer, Benachrichtigungen, Suche</string>
+    <string name="settings_island_summary">Um die Kamera: Musik, Timer, Suche, Bewegungspunkte fürs Auto</string>
     <string name="settings_group_island">Island</string>
     <string name="setting_island">Dynamic Island</string>
-    <string name="setting_island_description">Zeigt um die Kamera herum, was läuft und spielt. Antippen oder nach unten ziehen öffnet sie, weiter ziehen öffnet die Suche.</string>
+    <string name="setting_island_description">Sitzt um die Kamera. Antippen oder nach unten ziehen öffnet sie, weiter ziehen öffnet die Suche.</string>
     <string name="island_service_needed">Braucht „WEWEWE: Dynamic Island und Sperren“ in den Bedienungshilfen. Nur so lässt Android Apps um die Kamera zeichnen.</string>
     <string name="island_service_action">Einschalten</string>
     <string name="island_service_restricted">Nicht aus dem Play Store installiert? Dann zuerst in den App-Infos auf ⋮ tippen und „Eingeschränkte Einstellungen zulassen“ wählen.</string>
@@ -646,4 +646,23 @@
     <string name="chat_thinking">Moment …</string>
     <string name="chat_search_hint">Frag mich oder such etwas …</string>
     <string name="chat_search_web">Im Web suchen: %1$s</string>
+
+    <!-- The dots at the screen's edges against motion sickness, and the closed island that stays small. -->
+    <string name="settings_group_motion">Gegen Reiseübelkeit</string>
+    <string name="motion_cues">Bewegungspunkte</string>
+    <string name="motion_cues_description">Punkte am linken und rechten Displayrand bewegen sich mit dem Auto: in der Rechtskurve nach links, beim Gasgeben nach unten, beim Bremsen nach oben. Nur für Beifahrer.</string>
+    <string name="motion_automatic">Automatisch im Auto</string>
+    <string name="motion_automatic_description">Erscheinen von selbst, sobald Android eine Fahrt erkennt, und verschwinden danach wieder. Das kann ein, zwei Minuten dauern. Braucht die Freigabe „Körperliche Aktivitäten“, keinen Standort.</string>
+    <string name="motion_strength">Stärke</string>
+    <string name="motion_strength_description">Wie deutlich die Punkte auf Kurven, Gas und Bremse reagieren</string>
+    <string name="motion_strength_gentle">Sanft</string>
+    <string name="motion_strength_normal">Normal</string>
+    <string name="motion_strength_strong">Kräftig</string>
+    <string name="motion_tile">Kachel in den Schnelleinstellungen</string>
+    <string name="motion_tile_description">Schaltet die Punkte mit einem Tippen ein und aus</string>
+    <string name="toggle_motion">Im Auto</string>
+    <string name="permission_activity">Körperliche Aktivitäten</string>
+    <string name="permission_activity_purpose">Erkennt, dass du im Auto sitzt, und zeigt dann die Bewegungspunkte</string>
+    <string name="setting_island_quiet">Statusleiste frei halten</string>
+    <string name="setting_island_quiet_description">Die geschlossene Island bleibt klein und zeigt neben der Kamera nichts an: keine Benachrichtigungen, Downloads, Timer oder Musik. Was gerade läuft, siehst du, wenn du sie öffnest.</string>
 </resources>

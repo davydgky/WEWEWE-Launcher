@@ -122,6 +122,8 @@ dependencies {
     implementation(libs.mlkit.image.labeling)
     // Gemini Nano on the device (AICore), for short answers in the search.
     implementation(libs.mlkit.genai.prompt)
+    // Android's activity recognition ("in a vehicle"), for the motion dots. On the device; no location.
+    implementation(libs.play.services.location)
 
     testImplementation(libs.junit)
     // The island, the search and the settings rendered on the JVM, to catch crashes before a phone does.

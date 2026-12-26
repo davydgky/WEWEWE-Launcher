@@ -79,7 +79,7 @@ class ShareActivity : ComponentActivity() {
             else -> if (text.isNotEmpty()) {
                 // A shared link often comes with its page title in front: the link is what is kept.
                 island.addToShelf(UrlCleaner.firstLink(text)?.takeIf { text.length < it.length + 200 } ?: text)
-                island.confirm(getString(R.string.share_tray_done), R.drawable.ic_check)
+                if (!island.quiet) island.confirm(getString(R.string.share_tray_done), R.drawable.ic_check)
                 Toast.makeText(this, R.string.share_tray_done, Toast.LENGTH_SHORT).show()
             }
         }

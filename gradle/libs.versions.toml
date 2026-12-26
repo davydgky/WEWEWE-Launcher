@@ -12,6 +12,7 @@ androidx-lifecycle = "2.11.0"
 mlkit-text-recognition = "16.0.1"
 mlkit-image-labeling = "17.0.9"
 mlkit-genai-prompt = "1.0.0-beta5"
+play-services-location = "21.4.0"
 
 junit = "4.13.2"
 robolectric = "4.18.1"
@@ -37,6 +38,7 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkit-text-recognition" }
 mlkit-image-labeling = { module = "com.google.mlkit:image-labeling", version.ref = "mlkit-image-labeling" }
 mlkit-genai-prompt = { module = "com.google.mlkit:genai-prompt", version.ref = "mlkit-genai-prompt" }
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-services-location" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-test-core" }

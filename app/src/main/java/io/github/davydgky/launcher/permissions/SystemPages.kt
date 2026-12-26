@@ -48,6 +48,9 @@ enum class Permission(
     Sms(listOf(Manifest.permission.READ_SMS)),
     Photos(listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)),
 
+    /** "In a vehicle", for the motion dots. */
+    Activity(listOf(Manifest.permission.ACTIVITY_RECOGNITION)),
+
     /** Documents of other apps in the search. */
     AllFiles,
 

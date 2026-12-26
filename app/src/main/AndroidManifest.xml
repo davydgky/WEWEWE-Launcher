@@ -58,6 +58,8 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- The island's "Quiet" shortcut switches Do not disturb (granted by the user on a system page). -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- The motion dots come by themselves in a vehicle; asked for when that is switched on. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
     <queries>
         <intent>
@@ -352,6 +354,22 @@
             </intent-filter>
             <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="false" />
         </service>
+
+        <!-- The motion dots against motion sickness: on and off from the Quick Settings, and a trip's start and end. -->
+        <service
+            android:name=".motion.MotionTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_motion"
+            android:label="@string/motion_cues"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
+        <receiver
+            android:name=".motion.TripReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".island.SearchWidgetProvider"

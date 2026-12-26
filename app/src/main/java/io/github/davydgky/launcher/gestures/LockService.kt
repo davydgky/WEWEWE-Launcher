@@ -29,6 +29,7 @@ import io.github.davydgky.launcher.island.QuickNoteActivity
 import io.github.davydgky.launcher.island.ScreenText
 import io.github.davydgky.launcher.island.ScreenTextActivity
 import io.github.davydgky.launcher.launcherApp
+import io.github.davydgky.launcher.motion.MotionOverlay
 import io.github.davydgky.launcher.permissions.Permission
 import io.github.davydgky.launcher.permissions.SystemPages
 import kotlinx.coroutines.MainScope
@@ -36,6 +37,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -49,6 +51,7 @@ class LockService : AccessibilityService(), IslandActions {
     private val scope = MainScope()
     private val main = Handler(Looper.getMainLooper())
     private var island: IslandWindow? = null
+    private var motion: MotionOverlay? = null
 
     /** The island app is installed: the launcher leaves the island to it, so there are never two. */
     private val islandAppInstalled = MutableStateFlow(false)
@@ -80,11 +83,13 @@ class LockService : AccessibilityService(), IslandActions {
             combine(app.settings.prefs, islandAppInstalled) { prefs, otherApp ->
                 IslandPrefs(
                     prefs.islandEnabled && !otherApp, prefs.islandNotifications, prefs.islandSystemEvents, prefs.islandIdleVisible, prefs.islandWidth,
-                    QuickToggle.fromIds(prefs.islandToggles ?: QuickToggle.DEFAULT.map { it.id }), prefs.islandPillHeight, prefs.islandOffset, prefs.islandMascot,
+                    QuickToggle.fromIds(prefs.islandToggles ?: QuickToggle.DEFAULT.map { it.id }), prefs.islandPillHeight, prefs.islandOffset, prefs.islandMascot, prefs.islandQuiet,
                 )
             }
                 .distinctUntilChanged()
                 .collect { prefs ->
+                    app.island.quiet = prefs.quiet
+                    window.controller.quiet = prefs.quiet
                     app.island.notificationPeeks = prefs.notifications
                     app.island.systemPeeks = prefs.systemEvents
                     window.controller.idleVisible = prefs.idleVisible
@@ -99,6 +104,34 @@ class LockService : AccessibilityService(), IslandActions {
                     // After a crash loop the app starts in safe mode: then the island stays away until the next start.
                     if (prefs.enabled && !app.crashGuard.safeMode) window.show() else window.hide()
                 }
+        }
+        showMotionDots()
+    }
+
+    /** The dots against motion sickness; like the island, only one of the two apps shows them. */
+    private fun showMotionDots() {
+        val app = launcherApp
+        val overlay = MotionOverlay(this)
+        motion = overlay
+        scope.launch {
+            app.settings.prefs.map { it.motionStrength }.distinctUntilChanged().collect { strength ->
+                overlay.gain = when (strength) {
+                    0 -> MotionOverlay.GAIN_GENTLE
+                    2 -> MotionOverlay.GAIN_STRONG
+                    else -> MotionOverlay.GAIN_NORMAL
+                }
+            }
+        }
+        scope.launch {
+            // Android forgets the request with a restart or an update: asked again whenever the service starts.
+            combine(app.settings.prefs.map { it.motionAutomatic }, islandAppInstalled) { on, otherApp -> on && !otherApp }
+                .distinctUntilChanged()
+                .collect { app.motion.watchTrips(it) }
+        }
+        scope.launch {
+            combine(app.motion.showing, islandAppInstalled) { on, otherApp -> on && !otherApp }
+                .distinctUntilChanged()
+                .collect { on -> if (on && !app.crashGuard.safeMode) overlay.show() else overlay.hide() }
         }
     }
 
@@ -115,6 +148,7 @@ class LockService : AccessibilityService(), IslandActions {
         val pillHeight: Float,
         val offset: Float,
         val mascot: Boolean,
+        val quiet: Boolean,
     )
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -137,6 +171,8 @@ class LockService : AccessibilityService(), IslandActions {
         if (BuildConfig.IS_LAUNCHER) runCatching { unregisterReceiver(packageReceiver) }
         island?.destroy()
         island = null
+        motion?.hide(fade = false)
+        motion = null
         scope.cancel()
     }
 
@@ -193,10 +229,10 @@ class LockService : AccessibilityService(), IslandActions {
             }
             QuickToggle.Screenshot -> {
                 // The island closes first, so it is not in the picture.
-                island?.hideForScreenshot(true)
+                hideForScreenshot(true)
                 main.postDelayed({
                     performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
-                    main.postDelayed({ island?.hideForScreenshot(false) }, SCREENSHOT_DELAY_MS)
+                    main.postDelayed({ hideForScreenshot(false) }, SCREENSHOT_DELAY_MS)
                 }, SCREENSHOT_DELAY_MS)
             }
             QuickToggle.ScreenText -> readScreen()
@@ -211,7 +247,7 @@ class LockService : AccessibilityService(), IslandActions {
             QuickToggle.QuickSettings -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
             QuickToggle.Recents -> performGlobalAction(GLOBAL_ACTION_RECENTS)
             // Switches of the island itself, handled there.
-            QuickToggle.Torch, QuickToggle.DoNotDisturb, QuickToggle.Awake -> Unit
+            QuickToggle.Torch, QuickToggle.DoNotDisturb, QuickToggle.Awake, QuickToggle.Motion -> Unit
         }
     }
 
@@ -226,13 +262,13 @@ class LockService : AccessibilityService(), IslandActions {
 
     /** Photographs the screen without the island, reads its text on the device and shows it to select. */
     override fun readScreen() {
-        val window = island ?: return
-        window.hideForScreenshot(true)
+        if (island == null) return
+        hideForScreenshot(true)
         // The island closes and hides first, so it is not in the picture.
         main.postDelayed({
             takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
                 override fun onSuccess(result: ScreenshotResult) {
-                    window.hideForScreenshot(false)
+                    hideForScreenshot(false)
                     val buffer = result.hardwareBuffer
                     val bitmap = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
                     buffer.close()
@@ -250,12 +286,17 @@ class LockService : AccessibilityService(), IslandActions {
                 }
 
                 override fun onFailure(errorCode: Int) {
-                    window.hideForScreenshot(false)
+                    hideForScreenshot(false)
                     Log.w(TAG, "Screenshot failed: $errorCode")
                     failed()
                 }
             })
         }, SCREENSHOT_DELAY_MS)
+    }
+
+    private fun hideForScreenshot(hidden: Boolean) {
+        island?.hideForScreenshot(hidden)
+        motion?.hideForScreenshot(hidden)
     }
 
     private fun failed() {

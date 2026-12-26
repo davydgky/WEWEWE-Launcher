@@ -21,11 +21,12 @@ enum class QuickToggle(val id: String, val icon: Int, val label: Int, val color:
     Timer("timer", R.drawable.ic_timer_filled, R.string.toggle_timer, 0xFFFFE08A),
     Alarm("alarm", R.drawable.ic_alarm_filled, R.string.toggle_alarm, 0xFFFFE08A),
     QuickSettings("quick_settings", R.drawable.ic_tune, R.string.toggle_quick_settings, 0xFFFFFFFF),
+    Motion("motion", R.drawable.ic_motion, R.string.toggle_motion, 0xFFC9F7E4, switch = true),
     Recents("recents", R.drawable.ic_recents, R.string.toggle_recents, 0xFFFFFFFF),
     ;
 
     companion object {
-        val DEFAULT = listOf(Camera, Torch, DoNotDisturb, Awake, ScreenText, Lock)
+        val DEFAULT = listOf(Camera, Torch, DoNotDisturb, Awake, ScreenText, Lock, Motion)
 
         /** At most this many fit two rows of the opened island. */
         const val MAX = 12

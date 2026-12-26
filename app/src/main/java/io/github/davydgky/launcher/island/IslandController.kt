@@ -104,6 +104,9 @@ class IslandController(
     /** The wewewe mascot beside the camera (a setting). */
     var mascot by mutableStateOf(true)
 
+    /** The closed island stays small whatever runs, so it never covers the status bar (a setting). */
+    var quiet by mutableStateOf(false)
+
     /** The shortcuts of the opened island, in order. */
     var toggles by mutableStateOf(QuickToggle.DEFAULT)
 

@@ -1,5 +1,7 @@
 package io.github.davydgky.launcher.settings
 
+import android.Manifest
+import android.app.Activity
 import android.app.StatusBarManager
 import android.app.role.RoleManager
 import android.content.ComponentName
@@ -9,6 +11,8 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +46,8 @@ import io.github.davydgky.launcher.gestures.LockService
 import io.github.davydgky.launcher.island.SearchTileService
 import io.github.davydgky.launcher.island.SearchWidgetProvider
 import io.github.davydgky.launcher.launcherApp
+import io.github.davydgky.launcher.motion.MotionCues
+import io.github.davydgky.launcher.motion.MotionTileService
 import io.github.davydgky.launcher.permissions.Permission
 import io.github.davydgky.launcher.permissions.SystemPages
 import kotlinx.coroutines.launch
@@ -92,15 +98,22 @@ internal fun LazyListScope.islandSettings(prefs: LauncherPrefs, notificationAcce
                 tonal = !notificationAccess,
             ) { SystemPages.open(context, Permission.NotificationAccess) }
             HorizontalDivider()
-            SwitchRow(R.string.setting_island_notifications, R.string.setting_island_notifications_description, prefs.islandNotifications, enabled = prefs.islandEnabled) {
-                scope.launch { app.settings.setIsland(notifications = it) }
+            SwitchRow(R.string.setting_island_quiet, R.string.setting_island_quiet_description, prefs.islandQuiet, enabled = prefs.islandEnabled) {
+                scope.launch { app.settings.setIsland(quiet = it) }
             }
-            HorizontalDivider()
-            SwitchRow(R.string.setting_island_system, R.string.setting_island_system_description, prefs.islandSystemEvents, enabled = prefs.islandEnabled) {
-                scope.launch { app.settings.setIsland(systemEvents = it) }
+            // What shows beside the camera only matters while it may.
+            if (!prefs.islandQuiet) {
+                HorizontalDivider()
+                SwitchRow(R.string.setting_island_notifications, R.string.setting_island_notifications_description, prefs.islandNotifications, enabled = prefs.islandEnabled) {
+                    scope.launch { app.settings.setIsland(notifications = it) }
+                }
+                HorizontalDivider()
+                SwitchRow(R.string.setting_island_system, R.string.setting_island_system_description, prefs.islandSystemEvents, enabled = prefs.islandEnabled) {
+                    scope.launch { app.settings.setIsland(systemEvents = it) }
+                }
+                HorizontalDivider()
+                IslandWidthRow(prefs.islandWidth, enabled = prefs.islandEnabled) { scope.launch { app.settings.setIsland(width = it) } }
             }
-            HorizontalDivider()
-            IslandWidthRow(prefs.islandWidth, enabled = prefs.islandEnabled) { scope.launch { app.settings.setIsland(width = it) } }
             HorizontalDivider()
             PillTuningRows(prefs, enabled = prefs.islandEnabled) { height, offset -> scope.launch { app.settings.setIsland(pillHeight = height, offset = offset) } }
             HorizontalDivider()
@@ -113,6 +126,7 @@ internal fun LazyListScope.islandSettings(prefs: LauncherPrefs, notificationAcce
             }
         }
     }
+    item { MotionGroup(prefs, resumeCount) }
     item {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -154,7 +168,7 @@ internal fun LazyListScope.islandSettings(prefs: LauncherPrefs, notificationAcce
                 title = stringResource(R.string.tile_title),
                 description = stringResource(R.string.tile_description),
                 action = stringResource(R.string.tile_action),
-            ) { addTile(context) }
+            ) { addTile(context, SearchTileService::class.java, R.string.tile_search_label, R.drawable.ic_search) }
             HorizontalDivider()
             ActionRow(
                 title = stringResource(R.string.widget_title),
@@ -167,14 +181,9 @@ internal fun LazyListScope.islandSettings(prefs: LauncherPrefs, notificationAcce
     }
 }
 
-private fun addTile(context: Context) {
+private fun addTile(context: Context, service: Class<*>, label: Int, icon: Int) {
     val manager = context.getSystemService(StatusBarManager::class.java)
-    manager.requestAddTileService(
-        ComponentName(context, SearchTileService::class.java),
-        context.getString(R.string.tile_search_label),
-        Icon.createWithResource(context, R.drawable.ic_search),
-        context.mainExecutor,
-    ) { }
+    manager.requestAddTileService(ComponentName(context, service), context.getString(label), Icon.createWithResource(context, icon), context.mainExecutor) { }
 }
 
 /**
@@ -329,6 +338,66 @@ private fun ReminderBackupsGroup(resumeCount: Int) {
                 }
             }
         }
+    }
+}
+
+/** The dots at the screen's edges against motion sickness: now, by themselves in a vehicle, and how far they move. */
+@Composable
+private fun MotionGroup(prefs: LauncherPrefs, resumeCount: Int) {
+    val context = LocalContext.current
+    val app = context.launcherApp
+    val scope = rememberCoroutineScope()
+    val serviceOn = remember(resumeCount) { LockService.isEnabled(context) }
+    val showing by app.motion.showing.collectAsStateWithLifecycle()
+    var allowed by remember(resumeCount) { androidx.compose.runtime.mutableStateOf(MotionCues.canDetectTrips(context)) }
+    fun automatic() {
+        scope.launch { app.settings.setMotion(automatic = true) }
+        // The setting may be on already, from before the permission was taken back: then nobody else asks.
+        app.motion.watchTrips(true)
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        allowed = granted
+        if (granted) {
+            automatic()
+        } else if ((context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION) == false) {
+            // Android no longer asks: the app info is where it is granted.
+            SystemPages.openAppInfo(context)
+        }
+    }
+    Group(stringResource(R.string.settings_group_motion)) {
+        SwitchRow(R.string.motion_cues, R.string.motion_cues_description, showing) { on ->
+            app.motion.set(on)
+            if (on && !serviceOn) SystemPages.open(context, Permission.Accessibility)
+        }
+        HorizontalDivider()
+        SwitchRow(R.string.motion_automatic, R.string.motion_automatic_description, prefs.motionAutomatic && allowed) { on ->
+            when {
+                !on -> scope.launch { app.settings.setMotion(automatic = false) }
+                allowed -> automatic()
+                else -> permission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+            }
+        }
+        HorizontalDivider()
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(stringResource(R.string.motion_strength), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.motion_strength_description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.size(8.dp))
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                listOf(R.string.motion_strength_gentle, R.string.motion_strength_normal, R.string.motion_strength_strong).forEachIndexed { index, label ->
+                    androidx.compose.material3.FilterChip(
+                        selected = prefs.motionStrength == index,
+                        onClick = { scope.launch { app.settings.setMotion(strength = index) } },
+                        label = { Text(stringResource(label)) },
+                    )
+                }
+            }
+        }
+        HorizontalDivider()
+        ActionRow(
+            title = stringResource(R.string.motion_tile),
+            description = stringResource(R.string.motion_tile_description),
+            action = stringResource(R.string.tile_action),
+        ) { addTile(context, MotionTileService::class.java, R.string.motion_cues, R.drawable.ic_motion) }
     }
 }
 

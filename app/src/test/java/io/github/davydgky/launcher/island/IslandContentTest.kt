@@ -3,6 +3,7 @@ package io.github.davydgky.launcher.island
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -13,6 +14,8 @@ import io.github.davydgky.launcher.core.LiveKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -96,6 +99,35 @@ class IslandContentTest {
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         assertTrue("the drag has ended", !controller.dragging)
+    }
+
+    /** Quiet, the closed island keeps its size whatever arrives: the status bar beside it stays free. */
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w412dp-h915dp-420dpi")
+    fun quietItNeverGrowsOverTheStatusBar() {
+        val controller = controller().apply { quiet = true }
+        app.island.quiet = true
+        try {
+            compose.setContent { IslandContent(controller) }
+            compose.waitForIdle()
+            val atRest = controller.windowRequest!!
+            app.island.setLiveForTest(listOf(timer(), download()))
+            app.island.showPeek(Peek(1, PeekKind.Notification, "Anna", "Bin gleich da", durationMs = 60_000))
+            app.island.showPeek(Peek(2, PeekKind.Charging, "Lädt", "54 %", level = 54, durationMs = 60_000))
+            app.island.confirm("Kopiert")
+            app.island.keepAwake.value = true
+            compose.mainClock.advanceTimeBy(2_000)
+            compose.waitForIdle()
+            assertEquals(atRest, controller.windowRequest)
+            assertNull(app.island.peek.value)
+            // Opened, it still shows all of it.
+            controller.expand()
+            compose.mainClock.advanceTimeBy(1_000)
+            compose.onNodeWithText("Datei.pdf").assertExists()
+        } finally {
+            app.island.quiet = false
+            app.island.keepAwake.value = false
+        }
     }
 
     @Test
