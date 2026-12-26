@@ -36,14 +36,22 @@ class MotionCues(private val context: Context, private val settings: LauncherSet
     /** Switched off by hand during this trip: they stay away until the next one. */
     private val dismissed = MutableStateFlow(false)
 
-    val showing: StateFlow<Boolean> = combine(settings.prefs, inVehicle, dismissed) { prefs, vehicle, off ->
-        prefs.motionCues || (prefs.motionAutomatic && vehicle && !off)
+    /** The switch as last set by hand; null until then: as stored. A tap counts at once, not once it is saved. */
+    private val byHand = MutableStateFlow<Boolean?>(null)
+
+    val showing: StateFlow<Boolean> = combine(settings.prefs, inVehicle, dismissed, byHand) { prefs, vehicle, off, hand ->
+        (hand ?: prefs.motionCues) || (prefs.motionAutomatic && vehicle && !off)
     }.stateIn(scope, SharingStarted.Eagerly, false)
 
     fun toggle() = set(!showing.value)
 
     fun set(on: Boolean) {
         dismissed.value = !on
+        switch(on)
+    }
+
+    private fun switch(on: Boolean) {
+        byHand.value = on
         scope.launch { settings.setMotion(cues = on) }
     }
 
@@ -51,7 +59,7 @@ class MotionCues(private val context: Context, private val settings: LauncherSet
         inVehicle.value = entered
         dismissed.value = false
         // Switched on by hand and forgotten: the end of the trip switches them off as well.
-        if (!entered) scope.launch { settings.setMotion(cues = false) }
+        if (!entered) switch(false)
     }
 
     /** Asks Android to report the start and end of a trip, or stops it; asked again after every restart. */

@@ -25,8 +25,8 @@ import io.github.davydgky.launcher.gestures.LockService
 import io.github.davydgky.launcher.settings.islandSettings
 import io.github.davydgky.launcher.ui.LauncherTheme
 import java.io.File
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -84,31 +84,32 @@ class MotionOverlayTest {
     @Test
     fun byHandAndByTheTrip() {
         val motion = app.motion
-        fun showing(): Boolean {
-            // The settings are stored on a background thread.
-            repeat(20) {
+        fun expect(what: String, showing: Boolean) {
+            // Settings are read on a background thread: as long as a slow machine takes.
+            val deadline = System.currentTimeMillis() + 20_000
+            while (motion.showing.value != showing && System.currentTimeMillis() < deadline) {
                 ShadowLooper.idleMainLooper()
                 Thread.sleep(10)
             }
-            return motion.showing.value
+            assertEquals(what, showing, motion.showing.value)
         }
-        assertFalse(showing())
         motion.toggle()
-        assertTrue(showing())
+        expect("on by hand", true)
         motion.toggle()
-        assertFalse(showing())
-        kotlinx.coroutines.runBlocking { app.settings.setMotion(automatic = true) }
+        expect("off by hand", false)
+        app.appScope.launch { app.settings.setMotion(automatic = true) }
         motion.vehicle(entered = true)
-        assertTrue("the trip brings them", showing())
+        expect("the trip brings them", true)
         motion.toggle()
-        assertFalse("off for this trip", showing())
+        expect("off for this trip", false)
         motion.toggle()
-        assertTrue(showing())
+        expect("on again", true)
         motion.vehicle(entered = false)
-        assertFalse("the end of the trip takes them away", showing())
+        expect("the end of the trip takes them away", false)
         motion.vehicle(entered = true)
-        assertTrue("back with the next trip", showing())
+        expect("back with the next trip", true)
         motion.vehicle(entered = false)
+        expect("and gone", false)
     }
 
     @Test
